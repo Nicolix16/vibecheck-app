@@ -11,10 +11,8 @@ import {
   View,
   type ScrollViewInstance,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BottomTabInset, MaxContentWidth } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { UITheme } from '@/constants/theme';
 
 type Message = {
   id: number;
@@ -23,110 +21,79 @@ type Message = {
 };
 
 const JOKES = [
-  '¿Sabes qué le dice un café a otro café antes de un parcial? ¡Nos vemos en el expreso! ☕😂 Ánimo que hoy sí sale todo.',
-  '— Doctor, tengo complejo de feo.\n— No se preocupe, no es ningún complejo... ¡Mentiras, parce! 😂 Aquí solo repartimos buena vibra.',
-  '¿Por qué el libro de matemáticas estaba tan estresado? Porque tenía demasiados problemas... igual que final de semestre 📚🤣',
-  '¿Qué hace un perro con un taladro? ¡Taladrando! 🐶🔧 (Sé que fue malísimo, pero seguro al menos te hizo suspirar jajaja).',
-  'Estudiar es como andar en bicicleta... solo que la bicicleta está en llamas, el piso está en llamas y entregas mañana 🔥🚲😂 ¡Respira, vamos paso a paso!',
-  '¿Qué le dice una impresora a otra cuando ve al estudiante a las 11:59 PM? “¿Esa hoja es tuya o es impresión mía?” 🖨️😄',
-  '¿Cuál es el colmo de un programador? Tener sueño y no poder compilar el descanso 💻😴 ¡A dormir temprano hoy!',
+  '— ¿Qué le dice un jagüey a otro en el Meta?\n— ¡Nos vemos en la corriente!\n\nRespira hondo y tómate cinco minutos para despejar la mente.',
+  '¿Sabes qué le dice un café a otro café antes de entrar a parcial?\n— ¡Nos vemos en el expreso!\n\nUn paso a la vez, que hoy sí sale todo.',
+  '¿Por qué el libro de cálculo estaba tan agotado?\nPorque tenía demasiados problemas.\n\nSi tienes muchas entregas hoy, divídelas en partes pequeñas en la pestaña Estudiante.',
+  '¿Qué le dice una impresora a otra a las 11:55 PM?\n— ¿Esa hoja es tuya o es impresión mía?\n\nRecuerda hacer pausas y descansar bien.',
 ];
 
-const FUN_BOOSTS = [
-  '🌟 Dato curioso para distraer la mente: Las nutrias marinas se toman de las manos mientras duermen para no separarse flotando. Tú tampoco estás solo/a en esto.',
-  '💪 Recordatorio amistoso: Has sobrevivido al 100% de tus días más difíciles hasta hoy. Ese es un récord invicto bastante impresionante.',
-  '🍕 Plan de emergencia emocional: 1) Tomar un vaso de agua. 2) Estirar la espalda que seguro estás encorvado/a. 3) Respirar hondo. ¡Tú puedes!',
+const MOTIVATION = [
+  'No tienes que resolver toda la semana hoy; concéntrate solo en el siguiente paso pequeño.',
+  'Has superado todos tus días difíciles hasta ahora. Tómate un respiro, hidrátate y sigue a tu ritmo.',
+  'Descansar no es perder el tiempo, es recargar energía para poder continuar con claridad.',
 ];
 
-const welcomeMessage: Message = {
-  id: 0,
-  from: 'bot',
-  text: '¡Hola! Soy VibeBot 🤖✨ Tu compa para desahogarte sin juicios ni diagnósticos aburridos. Aquí vengo a escucharte, darte ánimo o sacarte una risa con mis chistes. Escríbeme lo que quieras contarme hoy:',
-};
+const INITIAL_MESSAGES: Message[] = [
+  {
+    id: 1,
+    from: 'bot',
+    text: '¡Hola! ¿Necesitas un chiste, motivación, o solo desenredarte?',
+  },
+  {
+    id: 2,
+    from: 'bot',
+    text: 'Estoy aquí para escucharte sin juicios ni diagnósticos médicos. Cuéntame cómo va tu día.',
+  },
+];
 
 export default function ChatbotScreen() {
-  const theme = useTheme();
   const router = useRouter();
-  const [messages, setMessages] = useState<Message[]>([welcomeMessage]);
+  const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
   const [draft, setDraft] = useState('');
   const scrollViewRef = useRef<ScrollViewInstance>(null);
-  const nextMessageId = useRef(1);
-  const jokeIdxRef = useRef(0);
-  const boostIdxRef = useRef(0);
+  const nextId = useRef(3);
+  const jokeIdx = useRef(0);
+  const motivIdx = useRef(0);
 
-  const colors = {
-    background: theme.background,
-    text: theme.text,
-    secondary: theme.textSecondary,
-    accent: '#EF7352',
-    accentSoft: '#FFF0E9',
-    botBubble: theme.backgroundElement,
-    border: theme.backgroundSelected,
-  };
+  function buildReply(userText: string): string {
+    const q = userText.toLowerCase();
 
-  function getNextJoke() {
-    const joke = JOKES[jokeIdxRef.current % JOKES.length];
-    jokeIdxRef.current += 1;
-    return joke;
-  }
-
-  function getNextBoost() {
-    const boost = FUN_BOOSTS[boostIdxRef.current % FUN_BOOSTS.length];
-    boostIdxRef.current += 1;
-    return boost;
-  }
-
-  function generateBotReply(userText: string): string {
-    const text = userText.toLowerCase();
-
-    const mentionsCrisis =
-      /suicid|hacerme daño|quitarme la vida|no quiero vivir|morir/.test(text);
-    const asksDiagnosis =
-      /diagn[oó]stic|qu[eé] enfermedad|tengo depresi[oó]n|medicamento|pastilla|receta|psiquiatra/.test(
-        text
-      );
-    const asksJoke = /chiste|risa|re[ií]r|gracioso|broma|aburrido|chistoso|otro/.test(text);
-    const mentionsSadOrTired =
-      /triste|mal|cansad|agotad|estres|ansiedad|llorar|pesado|abrumad|baj[oó]n/.test(text);
-    const mentionsStudy =
-      /parcial|examen|universidad|tarea|trabajo|profesor|semestre|nota|perder/.test(text);
-
-    if (mentionsCrisis) {
-      return 'Oye, lo que sientes es muy importante y no quiero que pases por esto a solas 💛 Aunque yo soy un bot para acompañarte, en este momento lo mejor es hablar con una persona real: ve a la pestaña "Directorio" para llamar al 123 / Línea 106 o usa el botón de WhatsApp en "Inicio" para escribirle a alguien de confianza.';
+    if (/suicid|hacerme daño|quitarme la vida|no quiero vivir|morir/.test(q)) {
+      return 'Lo que estás pasando es importante y no tienes que llevarlo a solas. Por favor dirígete a la sección Directorio para llamar a la Línea 123 o contactar la línea oficial "Yo Te Escucho" de Villavicencio.';
     }
 
-    if (asksDiagnosis) {
-      return '¡Alto ahí! 🛑 Yo soy experto en chistes malos y en escucharte sin juzgar, pero cero diagnósticos médicos ni etiquetas clínicas. Si sientes que necesitas orientación profesional, en la pestaña "Directorio" encuentras líneas gratuitas y centros de escucha en tu ciudad.';
+    if (/diagn[oó]stic|qu[eé] enfermedad|medicamento|receta|psiquiatra|tratamiento/.test(q)) {
+      return 'Recuerda que soy un asistente de compañía y organización, por lo que no realizo diagnósticos clínicos ni prescribo tratamientos. En la sección Directorio puedes consultar profesionales y líneas de escucha gratuitas.';
     }
 
-    if (asksJoke) {
-      return `¡Marchando uno bueno! 🥁\n\n${getNextJoke()}`;
+    if (/chiste|risa|re[ií]r|broma|gracioso|humor/.test(q)) {
+      const j = JOKES[jokeIdx.current % JOKES.length];
+      jokeIdx.current += 1;
+      return j;
     }
 
-    if (mentionsStudy) {
-      return `¡Uf, la vida estudiantil a veces parece deporte extremo! 🎢 Recuerda que una nota no define quién eres. Pásate por la pestaña "Estudiantes" si quieres usar el reloj Pomodoro o dividir tus entregas. Y para bajarle dos rayitas a la tensión:\n\n${getNextJoke()}`;
+    if (/motivaci|frase|[aá]nimo|consejo/.test(q)) {
+      const m = MOTIVATION[motivIdx.current % MOTIVATION.length];
+      motivIdx.current += 1;
+      return m;
     }
 
-    if (mentionsSadOrTired) {
-      return `Te escucho, parce, y aquí no hay juicios: se vale estar cansado o tener días grises 🌤️ No tienes que poder con todo al mismo tiempo. Si llevas varios días así, anótalo en tu registro diario en "Inicio" o escríbele a alguien de confianza.\n\nMientras tanto, te dejo esto para sacarte una sonrisita:\n${getNextJoke()}`;
+    if (/estr[eé]s|estudi|universidad|parcial|abrumad|tarea|cansad/.test(q)) {
+      return 'Es normal sentirse saturado cuando se acumulan responsabilidades. Te sugiero elegir una sola tarea pequeña, usar el temporizador Pomodoro en la sección Estudiante y hacer una pausa corta.';
     }
 
-    return `¡Totalmente te entiendo! Gracias por contármelo con tanta confianza 🙌 Aquí estoy para leerte todo lo que quieras soltar, sin juzgarte jamás.\n\n${getNextBoost()}\n\n¿Me cuentas más de cómo te sientes o quieres que me lance un chiste? 😄`;
+    return 'Gracias por compartirlo conmigo. Te leo sin ningún juicio. ¿Quieres contarme un poco más sobre eso, o prefieres que te cuente un chiste para cambiar de aire?';
   }
 
   function sendMessage(customText?: string) {
     const text = (customText ?? draft).trim();
     if (!text) return;
 
-    const userMsg: Message = {
-      id: nextMessageId.current++,
-      from: 'user',
-      text,
-    };
+    const userMsg: Message = { id: nextId.current++, from: 'user', text };
     const botMsg: Message = {
-      id: nextMessageId.current++,
+      id: nextId.current++,
       from: 'bot',
-      text: generateBotReply(text),
+      text: buildReply(text),
     };
 
     setMessages((prev) => [...prev, userMsg, botMsg]);
@@ -136,94 +103,72 @@ export default function ChatbotScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
-      <KeyboardAvoidingView
-        style={styles.keyboardView}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
-        <View style={styles.screen}>
-          {/* Header */}
+    <KeyboardAvoidingView
+      style={styles.wrapper}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={styles.container}>
+        <View style={styles.chatCard}>
+          {/* Indigo Header matching the reference image */}
           <View style={styles.header}>
-            <View style={styles.brand}>
-              <View style={[styles.avatar, { backgroundColor: colors.accent }]}>
-                <Text style={styles.avatarText}>🤖</Text>
+            <View style={styles.headerLeft}>
+              <View style={styles.botBadge}>
+                <Text style={styles.botBadgeText}>VB</Text>
               </View>
               <View>
-                <Text style={[styles.brandName, { color: colors.text }]}>VibeBot</Text>
-                <Text style={[styles.statusText, { color: colors.secondary }]}>
-                  Cero juicios • Cero diagnósticos • Puro apoyo y humor
+                <Text style={styles.headerTitle}>VibeBot Chat</Text>
+                <Text style={styles.headerSubtitle}>
+                  Compañía, humor ligero y escucha activa (sin diagnósticos clínicos)
                 </Text>
               </View>
             </View>
+
+            <View style={styles.headerActions}>
+              <Pressable
+                onPress={() => router.push('/explore')}
+                style={styles.helpBtn}>
+                <Text style={styles.helpBtnText}>Directorio de ayuda</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setMessages(INITIAL_MESSAGES)}
+                style={styles.resetBtn}>
+                <Text style={styles.resetBtnText}>Reiniciar</Text>
+              </Pressable>
+            </View>
           </View>
 
-          {/* Action Toolbar for instant jokes or boosts */}
-          <View style={styles.funBar}>
-            <Pressable
-              onPress={() => sendMessage('¡Cuéntame un chiste para subir el ánimo!')}
-              style={[
-                styles.funChip,
-                { backgroundColor: colors.accentSoft, borderColor: colors.accent },
-              ]}>
-              <Text style={[styles.funChipText, { color: '#B84A29' }]}>
-                🤣 ¡Cuéntame un chiste!
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => sendMessage('Dame un mensaje de ánimo para hoy')}
-              style={[
-                styles.funChip,
-                { backgroundColor: colors.botBubble, borderColor: colors.border },
-              ]}>
-              <Text style={[styles.funChipText, { color: colors.text }]}>
-                ✨ Dame buena vibra
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => router.push('/')}
-              style={[
-                styles.funChip,
-                { backgroundColor: colors.botBubble, borderColor: colors.border },
-              ]}>
-              <Text style={[styles.funChipText, { color: colors.text }]}>
-                📓 Ir a mi Diario
-              </Text>
-            </Pressable>
-          </View>
-
-          {/* Chat Messages */}
+          {/* Messages Area */}
           <ScrollView
             ref={scrollViewRef}
-            style={styles.messages}
-            contentContainerStyle={styles.messageList}
+            style={styles.messagesScroll}
+            contentContainerStyle={styles.messagesContent}
             keyboardShouldPersistTaps="handled"
-            onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}>
-            {messages.map((message) => {
-              const isUser = message.from === 'user';
+            onContentSizeChange={() =>
+              scrollViewRef.current?.scrollToEnd({ animated: true })
+            }>
+            <Text style={styles.dateSeparator}>Hoy</Text>
+
+            {messages.map((msg) => {
+              const isUser = msg.from === 'user';
               return (
                 <View
-                  key={message.id}
-                  style={[styles.messageRow, isUser && styles.userMessageRow]}>
+                  key={msg.id}
+                  style={[styles.msgRow, isUser && styles.msgRowUser]}>
                   {!isUser && (
-                    <View style={[styles.miniAvatar, { backgroundColor: colors.accentSoft }]}>
-                      <Text style={styles.miniAvatarText}>🤖</Text>
+                    <View style={styles.botAvatarSmall}>
+                      <Text style={styles.botAvatarSmallText}>v</Text>
                     </View>
                   )}
                   <View
                     style={[
-                      styles.messageBubble,
-                      isUser
-                        ? [styles.userBubble, { backgroundColor: colors.accent }]
-                        : [styles.botBubble, { backgroundColor: colors.botBubble }],
+                      styles.bubble,
+                      isUser ? styles.userBubble : styles.botBubble,
                     ]}>
                     <Text
                       style={[
-                        styles.messageText,
-                        { color: isUser ? '#FFFFFF' : colors.text },
+                        styles.bubbleText,
+                        isUser && { color: '#FFFFFF' },
                       ]}>
-                      {message.text}
+                      {msg.text}
                     </Text>
                   </View>
                 </View>
@@ -231,186 +176,237 @@ export default function ChatbotScreen() {
             })}
           </ScrollView>
 
-          {/* Free Input Composer */}
-          <View style={[styles.composer, { borderColor: colors.border }]}>
-            <TextInput
-              accessibilityLabel="Escribe libremente a VibeBot"
-              multiline
-              maxLength={500}
-              onChangeText={setDraft}
-              onSubmitEditing={() => sendMessage()}
-              placeholder="Escribe libremente cómo te sientes o pide otro chiste..."
-              placeholderTextColor={colors.secondary}
-              returnKeyType="send"
-              style={[styles.input, { color: colors.text }]}
-              value={draft}
-            />
+          {/* Quick Suggestion Pills */}
+          <View style={styles.suggestionsBar}>
             <Pressable
-              accessibilityLabel="Enviar mensaje"
-              accessibilityRole="button"
-              disabled={!draft.trim()}
-              onPress={() => sendMessage()}
-              style={({ pressed }) => [
-                styles.sendButton,
-                {
-                  backgroundColor: colors.accent,
-                  opacity: !draft.trim() ? 0.45 : pressed ? 0.75 : 1,
-                },
-              ]}>
-              <Text style={styles.sendIcon}>↑</Text>
+              onPress={() => sendMessage('Cuéntame un chiste para despejarme')}
+              style={styles.suggestionPill}>
+              <Text style={styles.suggestionText}>Pedir un chiste</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => sendMessage('Dame una frase de motivación para hoy')}
+              style={styles.suggestionPill}>
+              <Text style={styles.suggestionText}>Frase de motivación</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => sendMessage('Me siento estresado con la universidad')}
+              style={styles.suggestionPill}>
+              <Text style={styles.suggestionText}>Manejar estrés académico</Text>
             </Pressable>
           </View>
-          <Text style={[styles.disclaimer, { color: colors.secondary }]}>
-            VibeBot es un compañero de apoyo y humor; no emite diagnósticos ni reemplaza atención profesional.
-          </Text>
+
+          {/* Input Bar */}
+          <View style={styles.composerBar}>
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              onSubmitEditing={() => sendMessage()}
+              placeholder="Escribe un mensaje..."
+              placeholderTextColor={UITheme.textLight}
+              returnKeyType="send"
+              style={styles.input}
+            />
+            <Pressable
+              onPress={() => sendMessage()}
+              style={styles.sendButton}>
+              <Text style={styles.sendButtonText}>➤</Text>
+            </Pressable>
+          </View>
         </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  wrapper: {
     flex: 1,
+    backgroundColor: UITheme.bg,
   },
-  keyboardView: {
+  container: {
     flex: 1,
-    alignItems: 'center',
+    padding: 20,
   },
-  screen: {
+  chatCard: {
     flex: 1,
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    paddingHorizontal: 18,
-    paddingBottom: BottomTabInset + 18,
+    backgroundColor: UITheme.card,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: UITheme.border,
+    overflow: 'hidden',
   },
   header: {
-    minHeight: 62,
+    backgroundColor: UITheme.primary,
+    paddingHorizontal: 20,
+    paddingVertical: 15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 10,
   },
-  brand: {
+  headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
+    gap: 12,
   },
-  avatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
+  botBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: {
-    fontSize: 22,
-  },
-  brandName: {
-    fontSize: 19,
+  botBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 13,
     fontWeight: '800',
-    letterSpacing: -0.4,
   },
-  statusText: {
+  headerTitle: {
+    color: '#FFFFFF',
+    fontSize: 16.5,
+    fontWeight: '800',
+  },
+  headerSubtitle: {
+    color: '#E0E7FF',
     fontSize: 11.5,
-    fontWeight: '500',
-    marginTop: 2,
+    marginTop: 1,
   },
-  funBar: {
+  headerActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  helpBtn: {
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  helpBtnText: {
+    color: '#FFFFFF',
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  resetBtn: {
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  resetBtnText: {
+    color: '#FFFFFF',
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  messagesScroll: {
+    flex: 1,
+  },
+  messagesContent: {
+    padding: 20,
+    gap: 12,
+  },
+  dateSeparator: {
+    textAlign: 'center',
+    color: UITheme.textLight,
+    fontSize: 11.5,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  msgRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 10,
+  },
+  msgRowUser: {
+    justifyContent: 'flex-end',
+  },
+  botAvatarSmall: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: UITheme.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  botAvatarSmallText: {
+    color: UITheme.primary,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  bubble: {
+    maxWidth: '75%',
+    paddingHorizontal: 15,
+    paddingVertical: 11,
+    borderRadius: 16,
+  },
+  botBubble: {
+    backgroundColor: '#F1F5F9',
+    borderBottomLeftRadius: 4,
+  },
+  userBubble: {
+    backgroundColor: UITheme.primary,
+    borderBottomRightRadius: 4,
+  },
+  bubbleText: {
+    color: UITheme.text,
+    fontSize: 13.5,
+    lineHeight: 20,
+  },
+  suggestionsBar: {
+    borderTopWidth: 1,
+    borderTopColor: UITheme.border,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 12,
+    backgroundColor: '#F8FAFC',
   },
-  funChip: {
+  suggestionPill: {
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    borderColor: UITheme.border,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+    borderRadius: 16,
   },
-  funChipText: {
+  suggestionText: {
+    color: UITheme.textMuted,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
   },
-  messages: {
-    flex: 1,
-  },
-  messageList: {
-    gap: 12,
-    paddingBottom: 14,
-  },
-  messageRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 8,
-    paddingRight: 28,
-  },
-  userMessageRow: {
-    justifyContent: 'flex-end',
-    paddingRight: 0,
-    paddingLeft: 40,
-  },
-  miniAvatar: {
-    width: 28,
-    height: 28,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 2,
-  },
-  miniAvatarText: {
-    fontSize: 15,
-  },
-  messageBubble: {
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    maxWidth: '100%',
-  },
-  botBubble: {
-    borderBottomLeftRadius: 5,
-  },
-  userBubble: {
-    borderBottomRightRadius: 5,
-  },
-  messageText: {
-    fontSize: 13.5,
-    lineHeight: 19,
-    fontWeight: '500',
-  },
-  composer: {
-    minHeight: 49,
-    maxHeight: 100,
-    borderWidth: 1,
-    borderRadius: 17,
+  composerBar: {
+    borderTopWidth: 1,
+    borderTopColor: UITheme.border,
+    padding: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 14,
-    paddingRight: 6,
-    marginTop: 6,
+    gap: 10,
+    backgroundColor: '#FFFFFF',
   },
   input: {
     flex: 1,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: UITheme.border,
+    borderRadius: 22,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     fontSize: 13.5,
-    paddingVertical: 11,
-    maxHeight: 80,
+    color: UITheme.text,
   },
   sendButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: UITheme.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sendIcon: {
+  sendButtonText: {
     color: '#FFFFFF',
-    fontSize: 22,
-    lineHeight: 25,
-    fontWeight: '700',
-    marginTop: -2,
-  },
-  disclaimer: {
-    fontSize: 10,
-    textAlign: 'center',
-    marginTop: 7,
+    fontSize: 15,
+    fontWeight: '800',
   },
 });
