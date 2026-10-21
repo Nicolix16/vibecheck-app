@@ -1,0 +1,249 @@
+import { useRouter } from 'expo-router';
+import { useRef, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
+
+import { ServicioCard } from '@/components/servicio-card';
+import { Boton, BotonIcono, Chip, Enlace, estilosBase, FilaLista, Icono, Lista } from '@/components/ui';
+import { C, E, R, T } from '@/constants/theme';
+import { guiaPorId } from '@/data/guias';
+import { LINEAS_RESPALDO } from '@/data/lineas-respaldo';
+import { leerEnVoz } from '@/lib/accesibilidad';
+import { api, type RespuestaAsistente } from '@/lib/api';
+import { escribirWhatsApp, formatearTelefono, llamar } from '@/lib/contacto';
+
+type Mensaje =
+  | { id: number; de: 'persona'; texto: string }
+  | { id: number; de: 'asistente'; respuesta: RespuestaAsistente };
+
+const BIENVENIDA: RespuestaAsistente = {
+  intencion: 'Saludo',
+  texto: 'Hola. Te ayudo a encontrar servicios verificados en Villavicencio. ¿Qué estás buscando?',
+  recomendaciones: [],
+  lineas24: [],
+  destacarLineas24: false,
+  guias: [],
+  sugerencias: [
+    'Quiero hablar con alguien ahora',
+    '¿Hay algo por WhatsApp?',
+    'Busco ayuda para un amigo',
+    '¿Qué pasa cuando llamo?',
+    'Actividades de bienestar',
+  ],
+};
+
+/** Respuesta local si el servidor no responde: solo las líneas 24/7 con fuente. */
+const SIN_CONEXION: RespuestaAsistente = {
+  intencion: 'NoEntendido',
+  texto: 'No pude conectarme con el servidor. Estas líneas verificadas atienden 24/7:',
+  recomendaciones: [],
+  lineas24: LINEAS_RESPALDO,
+  destacarLineas24: true,
+  guias: [],
+  sugerencias: [],
+};
+
+export default function AsistenteScreen() {
+  const router = useRouter();
+  const [mensajes, setMensajes] = useState<Mensaje[]>([{ id: 0, de: 'asistente', respuesta: BIENVENIDA }]);
+  const [borrador, setBorrador] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const siguienteId = useRef(1);
+  const scroll = useRef<ScrollViewInstance>(null);
+
+  async function enviar(texto: string) {
+    const limpio = texto.trim();
+    if (!limpio || enviando) return;
+    setBorrador('');
+    setMensajes((m) => [...m, { id: siguienteId.current++, de: 'persona', texto: limpio }]);
+    setEnviando(true);
+    let respuesta: RespuestaAsistente;
+    try {
+      respuesta = await api.asistente(limpio);
+    } catch {
+      respuesta = SIN_CONEXION;
+    }
+    setMensajes((m) => [...m, { id: siguienteId.current++, de: 'asistente', respuesta }]);
+    setEnviando(false);
+  }
+
+  function borrar() {
+    setMensajes([{ id: 0, de: 'asistente', respuesta: BIENVENIDA }]);
+    setBorrador('');
+  }
+
+  const ultimo = mensajes[mensajes.length - 1];
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={styles.contenedor}>
+        <View style={styles.cabecera}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={T.subtitulo} accessibilityRole="header">
+              Asistente de rutas
+            </Text>
+            <Text style={T.nota}>
+              Asistente automático: no es una persona ni un profesional de salud. No diagnostica ni evalúa cómo estás. Lo
+              que escribes no se guarda.
+            </Text>
+          </View>
+          <BotonIcono icono="trash-outline" etiqueta="Borrar conversación" onPress={borrar} />
+        </View>
+
+        <ScrollView
+          ref={scroll}
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.lista}
+          onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+          {mensajes.map((m) =>
+            m.de === 'persona' ? (
+              <View key={m.id} style={styles.burbujaPersona}>
+                <Text style={[T.cuerpo, { color: C.textoInverso }]}>{m.texto}</Text>
+              </View>
+            ) : (
+              <RespuestaVista
+                key={m.id}
+                r={m.respuesta}
+                onGuia={(id) => (id === 'actividades' ? router.push('/colegio') : router.push({ pathname: '/guias', params: { id } }))}
+              />
+            )
+          )}
+          {enviando && <Text style={T.nota}>Buscando…</Text>}
+
+          {!enviando && ultimo.de === 'asistente' && ultimo.respuesta.sugerencias.length > 0 && (
+            <View style={styles.sugerencias}>
+              {ultimo.respuesta.sugerencias.map((s) => (
+                <Chip key={s} texto={s} onPress={() => enviar(s)} />
+              ))}
+            </View>
+          )}
+        </ScrollView>
+
+        <View style={styles.entrada}>
+          <TextInput
+            value={borrador}
+            onChangeText={setBorrador}
+            onSubmitEditing={() => enviar(borrador)}
+            placeholder="Escribe qué buscas, sin datos personales"
+            placeholderTextColor={C.textoTenue}
+            maxLength={500}
+            style={[estilosBase.input, { flex: 1 }]}
+            accessibilityLabel="Escribe qué servicio buscas"
+            returnKeyType="send"
+          />
+          <Boton texto="Enviar" icono="send" onPress={() => enviar(borrador)} deshabilitado={!borrador.trim()} cargando={enviando} />
+        </View>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+function RespuestaVista({ r, onGuia }: { r: RespuestaAsistente; onGuia: (id: string) => void }) {
+  return (
+    <View style={styles.respuesta}>
+      <View style={styles.filaBot}>
+        <View style={styles.avatar}>
+          <Icono nombre="compass" tam={16} color={C.menta} />
+        </View>
+        <View style={styles.burbujaBot}>
+          <Text style={T.cuerpo}>{r.texto}</Text>
+        </View>
+        <BotonIcono icono="volume-medium-outline" etiqueta="Escuchar respuesta" onPress={() => leerEnVoz(r.texto)} />
+      </View>
+
+      <View style={styles.adjuntos}>
+        {r.destacarLineas24 && r.lineas24.length > 0 && (
+          <Lista>
+            {r.lineas24.map((s) => (
+              <FilaLista
+                key={s.id}
+                titulo={s.nombre}
+                descripcion={`${s.telefono ? formatearTelefono(s.telefono) : ''} · 24/7 · verificado`}
+                derecha={
+                  <View style={styles.botonesLinea}>
+                    {s.whatsApp && (
+                      <BotonIcono icono="logo-whatsapp" color={C.whatsapp} etiqueta={`WhatsApp a ${s.nombre}`} onPress={() => escribirWhatsApp(s)} />
+                    )}
+                    {s.telefono && <Boton texto="Llamar" icono="call" pequeno onPress={() => llamar(s)} etiqueta={`Llamar a ${s.nombre}`} />}
+                  </View>
+                }
+              />
+            ))}
+          </Lista>
+        )}
+
+        {r.recomendaciones.map((x) => (
+          <ServicioCard key={x.servicio.id} s={x.servicio} motivos={x.motivos} compacto />
+        ))}
+
+        {r.guias.map((id) => {
+          const g = guiaPorId(id);
+          return g ? <Enlace key={id} texto={g.titulo} onPress={() => onGuia(id)} /> : null;
+        })}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  contenedor: { flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  cabecera: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: E.m,
+    paddingHorizontal: E.l,
+    paddingTop: E.l,
+    paddingBottom: E.m,
+    borderBottomWidth: 1,
+    borderBottomColor: C.separador,
+  },
+  lista: { padding: E.l, gap: E.l },
+  burbujaPersona: {
+    alignSelf: 'flex-end',
+    maxWidth: '85%',
+    backgroundColor: C.violeta,
+    borderRadius: R.l,
+    borderBottomRightRadius: R.s / 2,
+    paddingHorizontal: E.l,
+    paddingVertical: E.m,
+  },
+  respuesta: { gap: E.m },
+  filaBot: { flexDirection: 'row', alignItems: 'flex-start', gap: E.s },
+  avatar: {
+    width: 32,
+    height: 32,
+    borderRadius: R.pill,
+    backgroundColor: C.indigo,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  burbujaBot: {
+    flexShrink: 1,
+    backgroundColor: C.superficie,
+    borderWidth: 1,
+    borderColor: C.borde,
+    borderRadius: R.l,
+    borderTopLeftRadius: R.s / 2,
+    paddingHorizontal: E.l,
+    paddingVertical: E.m,
+  },
+  adjuntos: { gap: E.m, paddingLeft: 40 },
+  botonesLinea: { flexDirection: 'row', alignItems: 'center', gap: E.xs },
+  sugerencias: { flexDirection: 'row', flexWrap: 'wrap', gap: E.s },
+  entrada: {
+    flexDirection: 'row',
+    gap: E.s,
+    padding: E.l,
+    borderTopWidth: 1,
+    borderTopColor: C.separador,
+    alignItems: 'center',
+  },
+});

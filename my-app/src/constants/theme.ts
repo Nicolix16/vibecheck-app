@@ -19,29 +19,60 @@ export const Colors = {
   },
 } as const;
 
-export const UITheme = {
-  bg: '#F3F5FA',
-  card: '#FFFFFF',
-  border: '#E4E8F2',
-  text: '#1E293B',
-  textMuted: '#64748B',
-  textLight: '#94A3B8',
+/**
+ * Sistema de diseño de VibeCheck.
+ * Regla: el color comunica acción o estado, nunca decora.
+ */
+export const C = {
+  // Identidad (usar con moderación)
+  indigo: '#29265F', // títulos destacados, marca
+  violeta: '#5948EE', // acción principal y enlaces
+  violetaHover: '#4636D6',
+  violetaSuave: '#EEEDFD', // selección, foco
+  menta: '#59E4CE', // acento puntual de marca
 
-  primary: '#5347E8',
-  primaryDark: '#3E32C8',
-  primarySoft: '#EEF0FF',
+  // Superficies
+  fondo: '#F5F6FB',
+  superficie: '#FFFFFF',
+  borde: '#E3E6EF',
+  separador: '#ECEEF4',
 
-  teal: '#129488',
-  tealLight: '#5EEAD4',
-  tealSoft: '#E6F8F6',
-  tealBannerBg: '#A7F3D0',
+  // Texto
+  texto: '#1D2033',
+  textoSecundario: '#5B6279',
+  textoTenue: '#8A90A6',
+  textoInverso: '#FFFFFF',
 
-  danger: '#E11D48',
-  dangerSoft: '#FFE4E6',
-
-  warning: '#D97706',
-  warningSoft: '#FEF3C7',
+  // Semánticos (siempre acompañados de ícono y texto)
+  exito: '#14805E',
+  exitoSuave: '#E7F6F0',
+  alerta: '#9A5B05',
+  alertaSuave: '#FDF4E3',
+  peligro: '#C2213B',
+  peligroSuave: '#FDECEF',
+  neutroSuave: '#F0F2F7',
+  whatsapp: '#0F7B6C',
 } as const;
+
+/** Escala tipográfica: 5 tamaños, 3 pesos. */
+export const T = {
+  display: { fontSize: 30, lineHeight: 38, fontWeight: '700', color: C.indigo, letterSpacing: -0.6 },
+  titulo: { fontSize: 22, lineHeight: 30, fontWeight: '700', color: C.indigo, letterSpacing: -0.3 },
+  subtitulo: { fontSize: 17, lineHeight: 24, fontWeight: '600', color: C.texto },
+  cuerpo: { fontSize: 15, lineHeight: 23, fontWeight: '400', color: C.texto },
+  cuerpoFuerte: { fontSize: 15, lineHeight: 23, fontWeight: '600', color: C.texto },
+  secundario: { fontSize: 15, lineHeight: 23, fontWeight: '400', color: C.textoSecundario },
+  nota: { fontSize: 13, lineHeight: 19, fontWeight: '400', color: C.textoSecundario },
+  notaFuerte: { fontSize: 13, lineHeight: 19, fontWeight: '600', color: C.textoSecundario },
+} as const;
+
+/** Espaciado en múltiplos de 4. */
+export const E = { xs: 4, s: 8, m: 12, l: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
+
+export const R = { s: 8, m: 12, l: 16, pill: 999 } as const;
+
+/** Breakpoints responsive. */
+export const BP = { tablet: 720, escritorio: 1024 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
