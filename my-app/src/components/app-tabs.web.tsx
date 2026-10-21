@@ -3,7 +3,9 @@ import { Slot, usePathname, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import AuthScreen from '@/components/auth-screen';
 import { UITheme } from '@/constants/theme';
+import { useAuth } from '@/context/auth-context';
 
 type NavItem = {
   key: string;
@@ -43,6 +45,11 @@ export default function AppTabs() {
   const router = useRouter();
   const pathname = usePathname();
   const { width } = useWindowDimensions();
+  const { user, isGuest, displayName, displayCity, signOut } = useAuth();
+
+  if (!user && !isGuest) {
+    return <AuthScreen />;
+  }
 
   const isDesktop = width >= 860;
 
@@ -90,20 +97,26 @@ export default function AppTabs() {
           </View>
         )}
 
-        <Pressable
-          onPress={() => router.push('/explore')}
-          style={styles.profileGroup}>
-          <Image
-            source={{
-              uri: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80',
-            }}
-            style={styles.avatar}
-          />
-          <View>
-            <Text style={styles.profileName}>Nicolás Cabezas</Text>
-            <Text style={styles.profileCity}>Villavicencio, Meta</Text>
-          </View>
-        </Pressable>
+        <View style={styles.profileGroup}>
+          <Pressable
+            onPress={() => router.push('/explore')}
+            style={styles.userInfoRow}>
+            <Image
+              source={{
+                uri: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80',
+              }}
+              style={styles.avatar}
+            />
+            <View>
+              <Text style={styles.profileName}>{displayName}</Text>
+              <Text style={styles.profileCity}>{displayCity}</Text>
+            </View>
+          </Pressable>
+
+          <Pressable onPress={signOut} style={styles.logoutBtn}>
+            <Text style={styles.logoutBtnText}>Salir</Text>
+          </Pressable>
+        </View>
       </View>
 
       {/* Main Layout Body */}
@@ -270,6 +283,11 @@ const styles = StyleSheet.create({
   profileGroup: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
+  },
+  userInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
   },
   avatar: {
@@ -287,6 +305,17 @@ const styles = StyleSheet.create({
   profileCity: {
     color: UITheme.textMuted,
     fontSize: 11,
+  },
+  logoutBtn: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  logoutBtnText: {
+    color: UITheme.textMuted,
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   bodyWrapper: {
     flex: 1,

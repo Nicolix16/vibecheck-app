@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 
 import { UITheme } from '@/constants/theme';
+import { useAuth } from '@/context/auth-context';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
 type MoodOption = {
@@ -120,6 +121,7 @@ const SERVICE_FILTERS = [
 export default function HomeScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const { user } = useAuth();
   const isWide = width >= 980;
 
   // Mood state
@@ -217,6 +219,7 @@ export default function HomeScreen() {
 
     if (isSupabaseConfigured && supabase) {
       await supabase.from('mood_entries').insert({
+        user_id: user?.id ?? null,
         mood_id: m.id,
         mood_label: m.label,
         note: moodNote.trim() || null,

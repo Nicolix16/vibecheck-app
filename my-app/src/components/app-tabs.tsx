@@ -3,13 +3,14 @@ import { Slot, usePathname, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import AuthScreen from '@/components/auth-screen';
 import { UITheme } from '@/constants/theme';
+import { useAuth } from '@/context/auth-context';
 
 type NavItem = {
   key: string;
   label: string;
   href: '/' | '/chatbot' | '/explore' | '/estudiantes';
-  matchPaths: string[];
   symbol: string;
 };
 
@@ -18,28 +19,24 @@ const NAV_ITEMS: NavItem[] = [
     key: 'inicio',
     label: 'Inicio',
     href: '/',
-    matchPaths: ['/', '/index'],
     symbol: '⌂',
   },
   {
     key: 'vibebot',
     label: 'VibeBot',
     href: '/chatbot',
-    matchPaths: ['/chatbot'],
     symbol: '◉',
   },
   {
     key: 'directorio',
     label: 'Directorio',
     href: '/explore',
-    matchPaths: ['/explore'],
     symbol: '▤',
   },
   {
     key: 'estudiante',
     label: 'Estudiante',
     href: '/estudiantes',
-    matchPaths: ['/estudiantes'],
     symbol: '◈',
   },
 ];
@@ -48,6 +45,11 @@ export default function AppTabs() {
   const router = useRouter();
   const pathname = usePathname();
   const { width } = useWindowDimensions();
+  const { user, isGuest, displayName, displayCity, signOut } = useAuth();
+
+  if (!user && !isGuest) {
+    return <AuthScreen />;
+  }
 
   const isDesktop = width >= 860;
 
@@ -62,7 +64,6 @@ export default function AppTabs() {
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       {/* Top Navigation Bar */}
       <View style={styles.topHeader}>
-        {/* Brand */}
         <Pressable onPress={() => router.push('/')} style={styles.brandGroup}>
           <View style={styles.logoBadge}>
             <View style={styles.logoInnerDot} />
@@ -70,7 +71,6 @@ export default function AppTabs() {
           <Text style={styles.brandTitle}>VibeCheck</Text>
         </Pressable>
 
-        {/* Center Nav Pills (Desktop) */}
         {isDesktop && (
           <View style={styles.topNavPills}>
             {NAV_ITEMS.map((item) => {
@@ -97,26 +97,30 @@ export default function AppTabs() {
           </View>
         )}
 
-        {/* Right User & City Info */}
-        <Pressable
-          onPress={() => router.push('/explore')}
-          style={styles.profileGroup}>
-          <Image
-            source={{
-              uri: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80',
-            }}
-            style={styles.avatar}
-          />
-          <View>
-            <Text style={styles.profileName}>Nicolás Cabezas</Text>
-            <Text style={styles.profileCity}>Villavicencio, Meta</Text>
-          </View>
-        </Pressable>
+        <View style={styles.profileGroup}>
+          <Pressable
+            onPress={() => router.push('/explore')}
+            style={styles.userInfoRow}>
+            <Image
+              source={{
+                uri: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80',
+              }}
+              style={styles.avatar}
+            />
+            <View>
+              <Text style={styles.profileName}>{displayName}</Text>
+              <Text style={styles.profileCity}>{displayCity}</Text>
+            </View>
+          </Pressable>
+
+          <Pressable onPress={signOut} style={styles.logoutBtn}>
+            <Text style={styles.logoutBtnText}>Salir</Text>
+          </Pressable>
+        </View>
       </View>
 
       {/* Main Layout Body */}
       <View style={styles.bodyWrapper}>
-        {/* Left Sidebar on Desktop */}
         {isDesktop && (
           <View style={styles.sidebar}>
             {NAV_ITEMS.map((item) => {
@@ -168,13 +172,11 @@ export default function AppTabs() {
           </View>
         )}
 
-        {/* Active Screen Slot */}
         <View style={styles.contentSlot}>
           <Slot />
         </View>
       </View>
 
-      {/* Bottom Tab Bar on Mobile / Tablet */}
       {!isDesktop && (
         <View style={styles.bottomBar}>
           {NAV_ITEMS.map((item) => {
@@ -281,6 +283,11 @@ const styles = StyleSheet.create({
   profileGroup: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
+  },
+  userInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
   },
   avatar: {
@@ -298,6 +305,17 @@ const styles = StyleSheet.create({
   profileCity: {
     color: UITheme.textMuted,
     fontSize: 11,
+  },
+  logoutBtn: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  logoutBtnText: {
+    color: UITheme.textMuted,
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   bodyWrapper: {
     flex: 1,

@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 
 import { UITheme } from '@/constants/theme';
+import { useAuth } from '@/context/auth-context';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
 type Task = {
@@ -99,6 +100,7 @@ const SITUATIONS: StudentSituation[] = [
 export default function EstudiantesScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const { user } = useAuth();
   const isWide = width >= 920;
 
   const [selectedSituationId, setSelectedSituationId] = useState('sobrecarga');
@@ -177,6 +179,7 @@ export default function EstudiantesScreen() {
       const { data } = await supabase
         .from('student_tasks')
         .insert({
+          user_id: user?.id ?? null,
           title: trimmed,
           done: false,
         })
