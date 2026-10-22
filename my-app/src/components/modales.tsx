@@ -23,7 +23,7 @@ function Hoja({
       <View style={styles.fondo}>
         <View style={styles.hoja} accessibilityViewIsModal>
           <View style={styles.cabecera}>
-            <Text style={[T.subtitulo, { flex: 1, fontSize: 19 }]} accessibilityRole="header">
+            <Text style={[T.subtitulo, { flex: 1, fontSize: 16 }]} accessibilityRole="header">
               {titulo}
             </Text>
             <BotonIcono icono="close" etiqueta="Cerrar" onPress={onCerrar} />
@@ -198,5 +198,5 @@ const styles = StyleSheet.create({
   cabecera: { flexDirection: 'row', alignItems: 'center', gap: E.m, marginRight: -E.s },
   botonesLinea: { flexDirection: 'row', alignItems: 'center', gap: E.xs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: E.s },
-  area: { minHeight: 88, paddingTop: E.m, textAlignVertical: 'top' },
+  area: { minHeight: 72, paddingTop: E.m, textAlignVertical: 'top' },
 });

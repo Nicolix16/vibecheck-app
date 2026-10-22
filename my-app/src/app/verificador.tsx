@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { EstadoVigenciaVista } from '@/components/servicio-card';
 import { Aviso, Boton, Campo, Desplegable, Encabezado, Estado, Etiqueta, Pantalla, Seccion, useEsAncho } from '@/components/ui';
-import { C, E, R, T } from '@/constants/theme';
+import { C, E, F, R, T } from '@/constants/theme';
 import { almacen } from '@/lib/almacen';
 import { API_URL, api, type Metricas, type Reporte, type Servicio } from '@/lib/api';
 import { formatearFecha } from '@/lib/contacto';
@@ -236,7 +236,7 @@ function FilaServicio({
           <EstadoVigenciaVista s={s} />
         </View>
         <Text style={[T.nota, amplio && { flex: 1.4 }]}>{formatearFecha(s.fechaVerificacion)}</Text>
-        <Text style={[T.cuerpo, amplio && { flex: 0.8 }, s.reportesPendientes > 0 && { color: C.alerta, fontWeight: '600' }]}>
+        <Text style={[T.cuerpo, amplio && { flex: 0.8 }, s.reportesPendientes > 0 && { color: C.alerta, fontFamily: F.textoMedio }]}>
           {amplio ? s.reportesPendientes : `${s.reportesPendientes} reportes`}
         </Text>
         <View style={amplio ? { width: 110 } : undefined}>
@@ -287,13 +287,13 @@ const styles = StyleSheet.create({
     paddingVertical: E.l,
   },
   dato: { flexGrow: 1, flexBasis: 140, paddingHorizontal: E.xl, paddingVertical: E.xs, gap: 2 },
-  datoValor: { fontSize: 28, lineHeight: 34, fontWeight: '700', color: C.indigo },
+  datoValor: { fontSize: 23, lineHeight: 28, fontFamily: F.titulo, color: C.indigo },
   tabla: { backgroundColor: C.superficie, borderRadius: R.l, borderWidth: 1, borderColor: C.borde, overflow: 'hidden' },
   fila: { flexDirection: 'row', alignItems: 'center', gap: E.l, paddingHorizontal: E.l, paddingVertical: E.m + 2 },
   filaCabecera: { backgroundColor: C.fondo, paddingVertical: E.s + 2 },
   filaBorde: { borderTopWidth: 1, borderTopColor: C.separador },
   filaApilada: { flexDirection: 'column', alignItems: 'flex-start', gap: E.xs + 2 },
-  th: { fontSize: 12, fontWeight: '600', color: C.textoSecundario, textTransform: 'uppercase', letterSpacing: 0.4 },
+  th: { fontSize: 12, fontFamily: F.textoMedio, color: C.textoSecundario, textTransform: 'uppercase', letterSpacing: 0.4 },
   formulario: { backgroundColor: C.fondo, padding: E.l, gap: E.m, borderTopWidth: 1, borderTopColor: C.separador },
   campos: { flexDirection: 'row', flexWrap: 'wrap', gap: E.m },
   campo: { flexGrow: 1, flexBasis: 220 },
