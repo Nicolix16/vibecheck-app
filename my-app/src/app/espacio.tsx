@@ -5,18 +5,19 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ReporteModal, SugerenciaModal } from '@/components/modales';
 import { MODULOS, ORDEN_MODULOS, VistaModulo } from '@/components/modulos';
 import { ServicioCard } from '@/components/servicio-card';
+import { actividadVisible, GrillaTarjetas, hora12, TarjetaActividad, useAhora } from '@/components/tarjeta-actividad';
 import { Boton, BotonIcono, Cargando, Enlace, Estado, Etiqueta, Icono, Pantalla, Seccion } from '@/components/ui';
 import { C, E, F, hundido, N, neo, R, T } from '@/constants/theme';
 import { useEspacio } from '@/context/espacio';
-import type { ModuloInstitucional, Servicio } from '@/lib/api';
+import type { Actividad, ModuloInstitucional, Servicio } from '@/lib/api';
 
-function partesFecha(iso: string) {
-  const d = new Date(iso);
-  return {
-    dia: d.toLocaleDateString('es-CO', { day: 'numeric' }),
-    mes: d.toLocaleDateString('es-CO', { month: 'short' }).replace('.', ''),
-    detalle: d.toLocaleString('es-CO', { weekday: 'long', hour: '2-digit', minute: '2-digit' }),
-  };
+/** Línea de días y de horas de una actividad puntual, en hora local. */
+function cuandoActividad(a: Actividad): [string, string] {
+  const inicio = new Date(a.fecha);
+  const dia = inicio.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+  const hora = (d: Date) => hora12(`${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`);
+  const horas = a.fechaFin ? `${hora(inicio)} – ${hora(new Date(a.fechaFin))}` : hora(inicio);
+  return [dia.charAt(0).toUpperCase() + dia.slice(1), horas];
 }
 
 /**
@@ -30,6 +31,7 @@ export default function EspacioScreen() {
   const [abierto, setAbierto] = useState<ModuloInstitucional | null>(null);
   const [sugerir, setSugerir] = useState(false);
   const [reportar, setReportar] = useState<Servicio | null>(null);
+  const ahora = useAhora();
 
   if (!espacio.datos) {
     if (espacio.cargando || espacio.codigo) {
@@ -45,6 +47,8 @@ export default function EspacioScreen() {
   const d = espacio.datos;
   const esCiudad = espacio.esCiudad;
   const modulos = ORDEN_MODULOS.filter((m) => d.modulos.includes(m));
+  // Se ocultan solas 10 minutos después de su hora de fin, también sin conexión.
+  const actividades = d.actividades.filter((a) => actividadVisible(a, ahora));
 
   return (
     <Pantalla ancho={960}>
@@ -167,6 +171,43 @@ export default function EspacioScreen() {
         )}
       </Seccion>
 
+<<<<<<< HEAD
+      <Seccion
+        titulo="Próximas actividades"
+        accion={
+          <Estado
+            icono={espacio.enLinea ? 'cloud-done-outline' : 'cloud-offline-outline'}
+            texto={espacio.enLinea ? 'En línea' : 'Sin conexión'}
+            color={espacio.enLinea ? C.exito : C.textoSecundario}
+          />
+        }>
+        {actividades.length === 0 ? (
+          <Text style={T.secundario}>No hay próximas actividades programadas.</Text>
+        ) : (
+          <GrillaTarjetas>
+            {(celda) =>
+              actividades.map((a) => {
+                const [dia, horas] = cuandoActividad(a);
+                return (
+                  <View key={a.id} style={celda}>
+                    <TarjetaActividad
+                      titulo={a.titulo}
+                      categoria="Evento"
+                      cuando={dia}
+                      horas={horas}
+                      lugar={a.lugar}
+                      descripcion={a.descripcion || null}
+                    />
+                  </View>
+                );
+              })
+            }
+          </GrillaTarjetas>
+        )}
+      </Seccion>
+
+=======
+>>>>>>> f5c93e628176ab94ff10ab9695724c6c208d78ec
       <View style={styles.pie}>
         <Boton texto="Sugerir una mejora" icono="bulb-outline" variante="secundario" onPress={() => setSugerir(true)} />
         {!esCiudad && !espacio.esFijo && <Enlace texto="Volver a la vista de la ciudad" icono="log-out-outline" onPress={espacio.salir} />}
@@ -205,11 +246,5 @@ const styles = StyleSheet.create({
   moduloTitulo: { fontSize: 17, lineHeight: 22, fontFamily: F.titulo, color: C.tinta },
   panelModulo: { ...neo(), padding: E.xl, gap: E.l },
   panelCabecera: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  lista: { ...neo(), overflow: 'hidden' },
-  actividad: { flexDirection: 'row', gap: E.l, padding: E.l, alignItems: 'flex-start' },
-  separador: { borderTopWidth: 2, borderTopColor: C.separador },
-  fecha: { ...neo(C.violetaSuave, N.sombraS, R.m), borderWidth: N.bordeS, width: 52, paddingVertical: E.s, alignItems: 'center' },
-  fechaDia: { fontSize: 20, fontFamily: F.titulo, color: C.indigo, lineHeight: 24 },
-  fechaMes: { fontSize: 12, fontFamily: F.textoFuerte, color: C.violeta, textTransform: 'uppercase' },
   pie: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: E.m },
 });

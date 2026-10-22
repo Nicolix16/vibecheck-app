@@ -6,35 +6,11 @@ import Animated from 'react-native-reanimated';
 import { Ajo } from '@/components/ajo';
 import { entrada, salida } from '@/components/animacion';
 import { SugerenciaModal } from '@/components/modales';
-import { Aviso, Boton, Buscador, Cargando, Chip, Encabezado, Estado, Etiqueta, Icono, Pantalla, type NombreIcono } from '@/components/ui';
-import { C, E, F, N, neo, R, T } from '@/constants/theme';
+import { GrillaTarjetas, lineasHorario, normalizar, TarjetaActividad } from '@/components/tarjeta-actividad';
+import { Aviso, Boton, Buscador, Cargando, Chip, Encabezado, Etiqueta, Pantalla } from '@/components/ui';
+import { C, E, T } from '@/constants/theme';
 import { useEspacio } from '@/context/espacio';
-import { api, type Oferta } from '@/lib/api';
-
-/** Sin tildes ni mayúsculas, para que «natacion» encuentre «Natación». */
-const normalizar = (t: string) =>
-  t
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .trim();
-
-const ICONOS: Record<string, NombreIcono> = {
-  deportes: 'football-outline',
-  'arte y cultura': 'color-palette-outline',
-  'salud y bienestar': 'leaf-outline',
-  recreacion: 'game-controller-outline',
-  'acompanamiento academico': 'school-outline',
-  voluntariado: 'hand-left-outline',
-};
-const COLORES: Record<string, string> = {
-  deportes: C.menta,
-  'arte y cultura': C.lavanda,
-  'salud y bienestar': C.aqua,
-  recreacion: C.amarillo,
-  'acompanamiento academico': C.celeste,
-  voluntariado: C.rosaHero,
-};
+import { API_URL, api, type Oferta } from '@/lib/api';
 
 /** Plan de bienestar institucional: todo lo que ofrece la institución, con buscador. */
 export default function PlanScreen() {
@@ -73,12 +49,6 @@ export default function PlanScreen() {
         (!q || normalizar(`${o.nombre} ${o.categoria} ${o.lugar} ${o.descripcion ?? ''}`).includes(q))
     );
   }, [plan, busqueda, categoria, soloHoy]);
-
-  const grupos = useMemo(() => {
-    const m = new Map<string, Oferta[]>();
-    for (const o of filtrado) m.set(o.categoria, [...(m.get(o.categoria) ?? []), o]);
-    return [...m.entries()];
-  }, [filtrado]);
 
   if (!espacio.datos) {
     if (!espacio.cargando && !espacio.codigo) {
@@ -165,28 +135,15 @@ export default function PlanScreen() {
             {filtrado.length} {filtrado.length === 1 ? 'actividad' : 'actividades'}
             {termino ? ` para «${termino}»` : ''}
           </Text>
-          {grupos.map(([cat, ofertas]) => {
-            const clave = normalizar(cat);
-            return (
-              <View key={cat} style={{ gap: E.m }}>
-                <View style={styles.cabeceraGrupo}>
-                  <View style={[styles.iconoGrupo, { backgroundColor: COLORES[clave] ?? C.superficie }]}>
-                    <Icono nombre={ICONOS[clave] ?? 'sparkles-outline'} tam={18} color={C.tinta} />
-                  </View>
-                  <Text style={styles.tituloGrupo} accessibilityRole="header">
-                    {cat}
-                  </Text>
-                </View>
-                <View style={styles.grid}>
-                  {ofertas.map((o, i) => (
-                    <Animated.View key={o.id} entering={entrada('abajo', i, 260)} exiting={salida} style={styles.celda}>
-                      <TarjetaOferta o={o} color={COLORES[clave]} />
-                    </Animated.View>
-                  ))}
-                </View>
-              </View>
-            );
-          })}
+          <GrillaTarjetas>
+            {(celda) =>
+              filtrado.map((o, i) => (
+                <Animated.View key={o.id} entering={entrada('abajo', i, 260)} exiting={salida} style={celda}>
+                  <TarjetaOferta o={o} />
+                </Animated.View>
+              ))
+            }
+          </GrillaTarjetas>
         </View>
       )}
 
@@ -201,41 +158,23 @@ export default function PlanScreen() {
   );
 }
 
-function TarjetaOferta({ o, color }: { o: Oferta; color?: string }) {
+function TarjetaOferta({ o }: { o: Oferta }) {
+  const [dias, horas] = lineasHorario(o.horarioTexto);
   return (
-    <View style={styles.tarjeta}>
-      <View style={[styles.franja, { backgroundColor: color ?? C.lavanda }]} />
-      <View style={styles.contenido}>
-        <View style={styles.filaTitulo}>
-          <Text style={[T.subtitulo, { flexShrink: 1 }]}>{o.nombre}</Text>
-          {o.enCurso ? (
-            <Etiqueta texto="En curso ahora" />
-          ) : o.hayHoy ? (
-            <Etiqueta texto="Hoy" />
-          ) : null}
-        </View>
-        <Estado icono="time-outline" texto={o.horarioTexto} color={C.texto} />
-        <Estado icono="location-outline" texto={o.lugar} color={C.textoSecundario} />
-        {o.descripcion ? <Text style={T.nota}>{o.descripcion}</Text> : null}
-        {(o.inscripcion || o.cupos) && (
-          <Text style={[T.nota, { color: C.texto }]}>
-            {[o.inscripcion, o.cupos ? `${o.cupos} cupos` : null].filter(Boolean).join(' · ')}
-          </Text>
-        )}
-      </View>
-    </View>
+    <TarjetaActividad
+      titulo={o.nombre}
+      categoria={o.categoria}
+      imagen={o.imagenUrl ? `${API_URL}${o.imagenUrl}` : null}
+      cuando={dias}
+      horas={horas}
+      lugar={o.lugar}
+      descripcion={o.descripcion}
+      extra={o.enCurso ? <Etiqueta texto="En curso ahora" /> : o.hayHoy ? <Etiqueta texto="Hoy" /> : null}
+      pie={[o.inscripcion, o.cupos ? `${o.cupos} cupos` : null].filter(Boolean).join(' · ') || null}
+    />
   );
 }
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: E.s },
-  cabeceraGrupo: { flexDirection: 'row', alignItems: 'center', gap: E.s },
-  iconoGrupo: { ...neo(C.superficie, N.sombraS, R.m), borderWidth: N.bordeS, width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
-  tituloGrupo: { fontSize: 19, lineHeight: 24, fontFamily: F.titulo, color: C.tinta },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: E.l },
-  celda: { flexGrow: 1, flexBasis: 280, maxWidth: '100%' },
-  tarjeta: { ...neo(C.superficie, N.sombraM, R.l), flexDirection: 'row', overflow: 'hidden', minHeight: 120 },
-  franja: { width: 8, borderRightWidth: N.bordeS, borderRightColor: C.tinta },
-  contenido: { flex: 1, gap: E.s, padding: E.l },
-  filaTitulo: { flexDirection: 'row', alignItems: 'center', gap: E.s, flexWrap: 'wrap' },
 });

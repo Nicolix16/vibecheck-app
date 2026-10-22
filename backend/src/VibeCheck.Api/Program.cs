@@ -34,6 +34,7 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDb>();
     db.Database.EnsureCreated();
+    Esquema.Actualizar(db);
     Semilla.Cargar(db, DateOnly.FromDateTime(HoraColombia.Ahora(app.Services.GetRequiredService<TimeProvider>())));
 }
 

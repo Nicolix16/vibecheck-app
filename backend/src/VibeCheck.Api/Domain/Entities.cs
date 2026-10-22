@@ -108,6 +108,9 @@ public class OfertaBienestar
     public int? Cupos { get; set; }
     /// <summary>Orden en que venía en el Excel.</summary>
     public int Orden { get; set; }
+    /// <summary>Imagen anclada a la fila de la actividad en el Excel (opcional).</summary>
+    public byte[]? Imagen { get; set; }
+    public string? ImagenTipo { get; set; }
 }
 
 /// <summary>Sugerencia anónima para el equipo de desarrollo (sin datos personales).</summary>
@@ -128,6 +131,8 @@ public class Actividad
     public required string Titulo { get; set; }
     public required string Descripcion { get; set; }
     public DateTime Fecha { get; set; }
+    /// <summary>Hora de finalización (hora de Colombia). Si es null, la actividad dura hasta el final del día.</summary>
+    public DateTime? FechaFin { get; set; }
     public required string Lugar { get; set; }
     public bool EsDemo { get; set; } = true;
 }

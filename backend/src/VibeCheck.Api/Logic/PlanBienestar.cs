@@ -14,7 +14,8 @@ public record FilaPlan(
     string? Lugar,
     string? Descripcion,
     string? Inscripcion,
-    string? Cupos);
+    string? Cupos,
+    ImagenExcel? Imagen = null);
 
 /// <summary>Actividad del plan ya validada y lista para guardar.</summary>
 public record OfertaValida(
@@ -33,6 +34,7 @@ public record OfertaValida(
 public static partial class PlanBienestar
 {
     public const int MaxFilas = 300;
+    public const int MaxBytesImagen = 2 * 1024 * 1024;
 
     public static readonly IReadOnlyList<string> CategoriasSugeridas =
     [
@@ -144,6 +146,7 @@ public static partial class PlanBienestar
             if (int.TryParse(f.Cupos.Trim(), out var c) && c is > 0 and < 10000) cupos = c;
             else errores.Add($"Los cupos deben ser un número entero «{f.Cupos}».");
         }
+        if (f.Imagen?.Datos.Length > MaxBytesImagen) errores.Add("La imagen de la fila supera 2 MB; usa una más liviana.");
 
         if (errores.Count > 0) return (null, errores);
 

@@ -134,6 +134,8 @@ export type Actividad = {
   titulo: string;
   descripcion: string;
   fecha: string;
+  /** Hora de fin (hora local, sin zona). Sin ella, la actividad dura todo su día. */
+  fechaFin?: string | null;
   lugar: string;
   esDemo: boolean;
 };
@@ -165,6 +167,8 @@ export type Oferta = {
   cupos: number | null;
   hayHoy: boolean;
   enCurso: boolean;
+  /** Ruta relativa a la API de la imagen cargada en el Excel. */
+  imagenUrl?: string | null;
 };
 
 export type FilaPrevia = {
@@ -425,7 +429,7 @@ export const api = {
     reconfirmarLinea: (token: string, id: number) =>
       pedir<void>(`/api/inst/servicios/${id}/reconfirmar`, { method: 'POST', tokenInst: token }),
     eliminarLinea: (token: string, id: number) => pedir<void>(`/api/inst/servicios/${id}`, { method: 'DELETE', tokenInst: token }),
-    crearActividad: (token: string, a: { titulo: string; descripcion: string; fecha: string; lugar: string }) =>
+    crearActividad: (token: string, a: { titulo: string; descripcion: string; fecha: string; fechaFin: string; lugar: string }) =>
       pedir<Actividad>('/api/inst/actividades', { method: 'POST', tokenInst: token, body: JSON.stringify(a) }),
     editarActividad: (token: string, id: number, a: { titulo: string; descripcion: string; fecha: string; lugar: string }) =>
       pedir<Actividad>(`/api/inst/actividades/${id}`, { method: 'PUT', tokenInst: token, body: JSON.stringify(a) }),

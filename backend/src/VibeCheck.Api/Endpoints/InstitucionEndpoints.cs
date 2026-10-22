@@ -257,6 +257,8 @@ public static class InstitucionEndpoints
                     Inscripcion = o.Inscripcion,
                     Cupos = o.Cupos,
                     Orden = orden++,
+                    Imagen = f.Imagen?.Datos,
+                    ImagenTipo = f.Imagen?.Tipo,
                 });
             }
             await db.SaveChangesAsync();
@@ -276,6 +278,8 @@ public static class InstitucionEndpoints
         {
             if (string.IsNullOrWhiteSpace(req.Titulo) || string.IsNullOrWhiteSpace(req.Lugar))
                 return Results.BadRequest("Título y lugar son obligatorios.");
+            if (req.FechaFin is { } fin && fin <= req.Fecha)
+                return Results.BadRequest("La hora de fin debe ser posterior a la de inicio.");
             var institucion = await db.Instituciones.FindAsync(Id(http));
             var act = new Actividad
             {
@@ -283,6 +287,7 @@ public static class InstitucionEndpoints
                 Titulo = req.Titulo.Trim(),
                 Descripcion = req.Descripcion?.Trim() ?? "",
                 Fecha = req.Fecha,
+                FechaFin = req.FechaFin,
                 Lugar = req.Lugar.Trim(),
                 EsDemo = institucion.EsDemo,
             };
@@ -290,7 +295,7 @@ public static class InstitucionEndpoints
             await db.SaveChangesAsync();
             await AvisarEspacio(hub, institucion.Codigo);
             return Results.Created($"/api/instituciones/{institucion.Codigo}",
-                new ActividadDto(act.Id, act.Titulo, act.Descripcion, act.Fecha, act.Lugar, act.EsDemo));
+                new ActividadDto(act.Id, act.Titulo, act.Descripcion, act.Fecha, act.Lugar, act.EsDemo, act.FechaFin));
         });
 
         inst.MapPut("/actividades/{id:int}", async (int id, NuevaActividad req, HttpContext http, AppDb db, IHubContext<VerificadorHub> hub) =>
@@ -358,14 +363,14 @@ public static class InstitucionEndpoints
                 .ToListAsync());
     }
 
-    public const long MaxBytesPlan = 2 * 1024 * 1024;
+    public const long MaxBytesPlan = 10 * 1024 * 1024;
 
     /// <summary>Lee el Excel subido; devuelve un mensaje de error si el archivo no sirve.</summary>
     private static string? LeerPlan(IFormFile? archivo, out List<FilaPlan> filas)
     {
         filas = [];
         if (archivo is null || archivo.Length == 0) return "Selecciona el archivo de Excel del plan.";
-        if (archivo.Length > MaxBytesPlan) return "El archivo supera 2 MB.";
+        if (archivo.Length > MaxBytesPlan) return "El archivo supera 10 MB.";
         if (!archivo.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase)) return "El archivo debe ser un Excel .xlsx (usa la plantilla).";
         try
         {
