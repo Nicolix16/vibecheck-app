@@ -4,20 +4,23 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AppState, Platform } from 'react-native';
 
 import { almacen } from '@/lib/almacen';
-import { API_URL, api, fijarEspacioApi, leerConfigApk, type Institucion, type ModuloInstitucional } from '@/lib/api';
+import { API_URL, api, CODIGO_CIUDAD, fijarEspacioApi, leerConfigApk, type Institucion, type ModuloInstitucional } from '@/lib/api';
 
 /**
- * Espacio institucional:
- * - Usuario por defecto: `codigo` y `datos` son `null`; no existe la sección "Mi institución"
- *   ni se mezclan números institucionales en las vistas por defecto.
- * - Usuario con la versión de su institución (descargada con el QR propio de esa institución):
- *   activa automáticamente su sección "Mi institución", guarda copia local y sincroniza
- *   las próximas actividades apenas se conecta a internet, sin volver a descargar el APK.
+ * Espacio activo:
+ * - Por defecto (`codigo === 'CIUDAD'`): muestra los eventos, herramientas y rutas de apoyo de la ciudad
+ *   (Alcaldía de Villavicencio), sin mezclar rutas de instituciones educativas.
+ * - En una institución educativa (abierta con su QR o APK propio): activa la sección «Mi institución»
+ *   y suma las rutas propias de esa institución a las de la ciudad.
  */
 type Espacio = {
   codigo: string | null;
   datos: Institucion | null;
   cargando: boolean;
+  /** `true` cuando está en el modo por defecto de la ciudad (sin colegio/universidad activo). */
+  esCiudad: boolean;
+  /** `true` cuando está en una institución educativa (colegio o universidad). */
+  esInstitucion: boolean;
   /** `true` cuando la app corre desde el APK exclusivo de esa institución. */
   esFijo: boolean;
   /** `true` si la última sincronización con el servidor tuvo conexión. */
@@ -26,7 +29,7 @@ type Espacio = {
   entrar: (codigo: string) => Promise<boolean>;
   salir: () => void;
   recargar: () => void;
-  /** Aviso breve cuando la institución cambió algo o publicó actividades nuevas. */
+  /** Aviso breve cuando la institución o la ciudad publicó actividades nuevas. */
   aviso: string | null;
   cerrarAviso: () => void;
 };
@@ -54,16 +57,19 @@ const EspacioContext = createContext<Espacio | null>(null);
 export function EspacioProvider({ children }: { children: ReactNode }) {
   const { inst, qr } = useGlobalSearchParams<{ inst?: string; qr?: string }>();
   const configApk = leerConfigApk();
-  const esFijo = Boolean(configApk?.codigo);
+  const esFijo = Boolean(configApk?.codigo && configApk.codigo.toUpperCase() !== CODIGO_CIUDAD);
 
   const [codigo, setCodigo] = useState<string | null>(() => {
-    const inicial = configApk?.codigo?.toUpperCase() ?? almacen.leer(CLAVE);
+    if (!esFijo) almacen.borrar(CLAVE);
+    const desdeUrl = typeof inst === 'string' && inst.trim() ? inst.trim().toUpperCase() : null;
+    const inicial = configApk?.codigo?.toUpperCase() ?? desdeUrl ?? CODIGO_CIUDAD;
     fijarEspacioApi(inicial);
     return inicial;
   });
-  const [datos, setDatos] = useState<Institucion | null>(() => leerDatosGuardados(
-    configApk?.codigo?.toUpperCase() ?? almacen.leer(CLAVE)
-  ));
+  const [datos, setDatos] = useState<Institucion | null>(() => {
+    const desdeUrl = typeof inst === 'string' && inst.trim() ? inst.trim().toUpperCase() : null;
+    return leerDatosGuardados(configApk?.codigo?.toUpperCase() ?? desdeUrl ?? CODIGO_CIUDAD);
+  });
   const [cargando, setCargando] = useState(false);
   const [enLinea, setEnLinea] = useState(true);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -87,13 +93,16 @@ export function EspacioProvider({ children }: { children: ReactNode }) {
       const d = await api.institucion(normalizado);
       const previo = datosRef.current;
       fijarEspacioApi(d.codigo);
-      almacen.guardar(CLAVE, d.codigo);
+      if (esFijo && d.codigo !== CODIGO_CIUDAD) {
+        almacen.guardar(CLAVE, d.codigo);
+      } else {
+        almacen.borrar(CLAVE);
+      }
       almacen.guardar(claveDatos(d.codigo), JSON.stringify(d));
       datosRef.current = d;
       setCodigo(d.codigo);
       setDatos(d);
       setEnLinea(true);
-      // Actualiza también la caché del plan de bienestar cuando hay internet.
       api.plan(d.codigo).catch(() => undefined);
 
       if (
@@ -102,7 +111,11 @@ export function EspacioProvider({ children }: { children: ReactNode }) {
         previo.codigo === d.codigo &&
         d.actividades.some((a) => !previo.actividades.some((p) => p.id === a.id))
       ) {
-        mostrarAviso('Se actualizaron las próximas actividades de tu institución.');
+        mostrarAviso(
+          d.codigo === CODIGO_CIUDAD
+            ? 'Se actualizaron los próximos eventos de la ciudad.'
+            : 'Se actualizaron las próximas actividades de tu institución.'
+        );
       }
       return true;
     } catch {
@@ -119,13 +132,12 @@ export function EspacioProvider({ children }: { children: ReactNode }) {
     } finally {
       if (!silencioso) setCargando(false);
     }
-  }, [mostrarAviso]);
+  }, [esFijo, mostrarAviso]);
 
-  // Al abrir con ?inst=CODIGO o con el APK de la institución se activa ese espacio.
+  // Al abrir con ?inst=CODIGO, con el APK de la institución o por defecto (CIUDAD).
   useEffect(() => {
     const desdeUrl = typeof inst === 'string' && inst.trim() ? inst.trim().toUpperCase() : null;
-    const elegido = configApk?.codigo?.toUpperCase() ?? desdeUrl ?? codigo;
-    if (!elegido) return;
+    const elegido = configApk?.codigo?.toUpperCase() ?? desdeUrl ?? codigo ?? CODIGO_CIUDAD;
     const t = setTimeout(() => {
       cargar(elegido, datosRef.current?.codigo === elegido);
       if (desdeUrl && qr === '1') api.evento('QrEscaneado', undefined, desdeUrl);
@@ -135,20 +147,24 @@ export function EspacioProvider({ children }: { children: ReactNode }) {
 
   // Actualización en vivo por SignalR y al reconectarse a internet.
   useEffect(() => {
-    if (!codigo) return;
+    const actual = codigo ?? CODIGO_CIUDAD;
     const conexion = new HubConnectionBuilder()
       .withUrl(`${API_URL}/hubs/verificador`)
       .withAutomaticReconnect()
       .configureLogging(LogLevel.None)
       .build();
     conexion.on('EspacioActualizado', async (cambiado: string) => {
-      if (cambiado !== codigo) return;
-      if (await cargar(codigo, true)) {
-        mostrarAviso('Tu institución actualizó tu espacio.');
+      if (cambiado !== actual) return;
+      if (await cargar(actual, true)) {
+        mostrarAviso(
+          actual === CODIGO_CIUDAD
+            ? 'Se actualizaron los eventos y rutas de la ciudad.'
+            : 'Tu institución actualizó tu espacio.'
+        );
       }
     });
     conexion.onreconnected(() => {
-      cargar(codigo, true);
+      cargar(actual, true);
     });
     conexion.start().catch(() => undefined);
     return () => {
@@ -158,9 +174,9 @@ export function EspacioProvider({ children }: { children: ReactNode }) {
 
   // Sincronización automática al conectarse a internet, volver a la app o periódicamente en segundo plano.
   useEffect(() => {
-    if (!codigo) return;
+    const actual = codigo ?? CODIGO_CIUDAD;
     const refrescar = () => {
-      cargar(codigo, true);
+      cargar(actual, true);
     };
     const intervalo = setInterval(refrescar, 15000);
 
@@ -183,24 +199,28 @@ export function EspacioProvider({ children }: { children: ReactNode }) {
 
   const salir = useCallback(() => {
     if (esFijo) return;
-    if (codigo) almacen.borrar(claveDatos(codigo));
+    if (codigo && codigo !== CODIGO_CIUDAD) almacen.borrar(claveDatos(codigo));
     almacen.borrar(CLAVE);
     fijarEspacioApi(null);
-    setCodigo(null);
-    setDatos(null);
-  }, [codigo, esFijo]);
+    cargar(CODIGO_CIUDAD, false);
+  }, [codigo, esFijo, cargar]);
+
+  const esCiudad = (datos?.codigo ?? codigo ?? CODIGO_CIUDAD) === CODIGO_CIUDAD;
+  const esInstitucion = Boolean(datos && datos.codigo !== CODIGO_CIUDAD);
 
   const valor: Espacio = {
     codigo,
     datos,
     cargando,
+    esCiudad,
+    esInstitucion,
     esFijo,
     enLinea,
     tieneModulo: (m) => !!datos?.modulos.includes(m),
     entrar: (c: string) => cargar(c, false),
     salir,
     recargar: () => {
-      if (codigo) cargar(codigo, false);
+      cargar(codigo ?? CODIGO_CIUDAD, false);
     },
     aviso,
     cerrarAviso: () => setAviso(null),

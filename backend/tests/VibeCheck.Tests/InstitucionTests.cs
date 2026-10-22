@@ -277,4 +277,96 @@ public class InstitucionTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.NotNull(espacio.ApkUrl);
         Assert.Contains("/api/instituciones/COL-DEMO-01/apk", espacio.ApkUrl);
     }
+
+    [Fact]
+    public async Task IN16_EditarLineaYActividad_ActualizaDatosEnVivo()
+    {
+        var admin = await Sesion(AdminColegio, "colegio-demo");
+
+        // Crear y luego editar una línea
+        var respLinea = await admin.PostAsJsonAsync("/api/inst/servicios", Linea("[Demo] Línea original"), Json);
+        Assert.Equal(HttpStatusCode.Created, respLinea.StatusCode);
+        var creada = (await respLinea.Content.ReadFromJsonAsync<ServicioDto>(Json))!;
+
+        var editadaReq = new NuevoServicioInstitucional(
+            "[Demo] Línea corregida",
+            "Descripción corregida",
+            "6086612345",
+            "3109876543",
+            "Bloque C Oficina 102",
+            "24/7");
+        var respEditLinea = await admin.PutAsJsonAsync($"/api/inst/servicios/{creada.Id}", editadaReq, Json);
+        Assert.Equal(HttpStatusCode.OK, respEditLinea.StatusCode);
+        var lineaEditada = (await respEditLinea.Content.ReadFromJsonAsync<ServicioDto>(Json))!;
+        Assert.Equal("[Demo] Línea corregida", lineaEditada.Nombre);
+        Assert.Equal("Descripción corregida", lineaEditada.Descripcion);
+        Assert.Equal("6086612345", lineaEditada.Telefono);
+        Assert.Equal("573109876543", lineaEditada.WhatsApp);
+        Assert.Equal("24/7", lineaEditada.Horario);
+
+        // Crear y luego editar un taller/actividad
+        var respAct = await admin.PostAsJsonAsync("/api/inst/actividades", new
+        {
+            Titulo = "Taller inicial",
+            Descripcion = "Descripción inicial",
+            Lugar = "Salón 1",
+            Fecha = new DateTime(2026, 10, 26, 15, 0, 0, DateTimeKind.Utc),
+        }, Json);
+        Assert.Equal(HttpStatusCode.Created, respAct.StatusCode);
+        var actCreada = (await respAct.Content.ReadFromJsonAsync<ActividadDto>(Json))!;
+
+        var respEditAct = await admin.PutAsJsonAsync($"/api/inst/actividades/{actCreada.Id}", new
+        {
+            Titulo = "Taller corregido",
+            Descripcion = "Descripción actualizada",
+            Lugar = "Auditorio Principal",
+            Fecha = new DateTime(2026, 10, 27, 15, 0, 0, DateTimeKind.Utc),
+        }, Json);
+        Assert.Equal(HttpStatusCode.OK, respEditAct.StatusCode);
+        var actEditada = (await respEditAct.Content.ReadFromJsonAsync<ActividadDto>(Json))!;
+        Assert.Equal("Taller corregido", actEditada.Titulo);
+        Assert.Equal("Descripción actualizada", actEditada.Descripcion);
+        Assert.Equal("Auditorio Principal", actEditada.Lugar);
+    }
+
+    [Fact]
+    public async Task IN17_AdminCiudadPorDefecto_GestionaRutasYEventosDeLaCiudad_ConAislamientoEstricto()
+    {
+        var adminCiudad = await Sesion("alcaldia@villavicencio.gov.co", "alcaldia-demo");
+        var panelCiudad = (await adminCiudad.GetFromJsonAsync<InstitucionDto>("/api/inst/panel", Json))!;
+        Assert.Equal(PublicEndpoints.CodigoCiudad, panelCiudad.Codigo);
+        Assert.NotEmpty(panelCiudad.Actividades);
+        Assert.NotEmpty(panelCiudad.Servicios);
+
+        // Crear una nueva ruta de la ciudad desde el administrador por defecto
+        var nuevaRutaCiudad = await adminCiudad.PostAsJsonAsync("/api/inst/servicios",
+            new NuevoServicioInstitucional("[Demo] Punto Escucha Joven Municipal", "Atención municipal", "6086701122", null, null, "L-V 08:00-17:00"), Json);
+        Assert.Equal(HttpStatusCode.Created, nuevaRutaCiudad.StatusCode);
+        var rutaCiudad = (await nuevaRutaCiudad.Content.ReadFromJsonAsync<ServicioDto>(Json))!;
+        Assert.Null(rutaCiudad.InstitucionId);
+
+        // La vista por defecto (ciudad) y las instituciones educativas ven las rutas de la ciudad,
+        // pero cada institución educativa solo ve las de la ciudad + las suyas propias.
+        var serviciosCiudad = (await _http.GetFromJsonAsync<List<ServicioDto>>("/api/servicios", Json))!;
+        var serviciosColegio = (await _http.GetFromJsonAsync<List<ServicioDto>>("/api/servicios?inst=COL-DEMO-01", Json))!;
+        var serviciosUni = (await _http.GetFromJsonAsync<List<ServicioDto>>("/api/servicios?inst=UNI-DEMO-01", Json))!;
+
+        Assert.Contains(serviciosCiudad, s => s.Id == rutaCiudad.Id);
+        Assert.DoesNotContain(serviciosCiudad, s => s.InstitucionId is not null);
+
+        Assert.Contains(serviciosColegio, s => s.Id == rutaCiudad.Id);
+        Assert.Contains(serviciosColegio, s => s.Nombre.Contains("Colegio Los Llanos"));
+        Assert.DoesNotContain(serviciosColegio, s => s.Nombre.Contains("Universidad del Meta"));
+
+        Assert.Contains(serviciosUni, s => s.Id == rutaCiudad.Id);
+        Assert.Contains(serviciosUni, s => s.Nombre.Contains("Universidad del Meta"));
+        Assert.DoesNotContain(serviciosUni, s => s.Nombre.Contains("Colegio Los Llanos"));
+
+        // Un colegio no puede editar ni borrar las rutas de la ciudad
+        var adminColegio = await Sesion(AdminColegio, "colegio-demo");
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await adminColegio.PutAsJsonAsync($"/api/inst/servicios/{rutaCiudad.Id}", Linea("Intento"), Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await adminColegio.DeleteAsync($"/api/inst/servicios/{rutaCiudad.Id}")).StatusCode);
+    }
 }

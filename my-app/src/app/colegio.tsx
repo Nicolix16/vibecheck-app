@@ -15,10 +15,13 @@ import { almacen } from '@/lib/almacen';
 import {
   api,
   ApiError,
+  CODIGO_CIUDAD,
+  type Actividad,
   type ArchivoElegido,
   type Institucion,
   type ModuloInstitucional,
   type PrevisualizacionPlan,
+  type Servicio,
   type SesionInstitucion,
 } from '@/lib/api';
 import { formatearTelefono } from '@/lib/contacto';
@@ -41,7 +44,7 @@ function leerSesion(): SesionInstitucion | null {
   }
 }
 
-/** Panel del administrador de bienestar de cada institución. */
+/** Panel del administrador de bienestar de cada institución o del sistema por defecto de la ciudad. */
 export default function PanelInstitucion() {
   const [sesion, setSesion] = useState<SesionInstitucion | null>(leerSesion);
 
@@ -62,8 +65,13 @@ export default function PanelInstitucion() {
   );
 }
 
-/** Cuentas de prueba (instituciones ficticias). También están en el README. */
+/** Cuentas de prueba (sistema por defecto de la ciudad e instituciones educativas). */
 const CUENTAS_DEMO = [
+  {
+    institucion: 'Alcaldía de Villavicencio (sistema por defecto)',
+    usuario: 'alcaldia@villavicencio.gov.co',
+    clave: 'alcaldia-demo',
+  },
   { institucion: '[Demo] Colegio Los Llanos', usuario: 'bienestar@colegio-demo.test', clave: 'colegio-demo' },
   { institucion: '[Demo] Universidad del Meta', usuario: 'bienestar@universidad-demo.test', clave: 'universidad-demo' },
 ];
@@ -88,11 +96,11 @@ function Login({ onEntrar }: { onEntrar: (s: SesionInstitucion) => void }) {
 
   return (
     <Pantalla ancho={560}>
-      <Encabezado titulo="Acceso para instituciones" subtitulo="Cada persona del equipo de bienestar entra con su usuario institucional." />
+      <Encabezado titulo="Acceso para instituciones" subtitulo="Entra con tu cuenta de la ciudad o de tu institución educativa." />
       <Ajo
         momento="colegio"
         tam="s"
-        mensaje="Activa herramientas, registra tus líneas de bienestar y comparte tu QR. Tus estudiantes no necesitan cuenta."
+        mensaje="Gestiona las líneas de ayuda, talleres, eventos y herramientas. Las personas que usan la app no necesitan cuenta."
       />
       <Tarjeta>
         <Campo
@@ -110,7 +118,7 @@ function Login({ onEntrar }: { onEntrar: (s: SesionInstitucion) => void }) {
       </Tarjeta>
       <Tarjeta>
         <Text style={styles.titulo}>Cuentas de prueba</Text>
-        <Text style={T.nota}>Instituciones ficticias para la demostración. Cada una tiene su propio administrador.</Text>
+        <Text style={T.nota}>Administrador por defecto de la ciudad e instituciones educativas de demostración.</Text>
         {CUENTAS_DEMO.map((c) => (
           <View key={c.usuario} style={styles.cuentaDemo}>
             <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
@@ -143,7 +151,7 @@ function Login({ onEntrar }: { onEntrar: (s: SesionInstitucion) => void }) {
 
 function Panel({ sesion, onCerrar }: { sesion: SesionInstitucion; onCerrar: () => void }) {
   const router = useRouter();
-  const espacio = useEspacio();
+  const { esFijo, codigo: espacioCodigo, esCiudad: espacioEsCiudad, entrar: entrarEspacio, salir: salirEspacio, recargar: recargarEspacio } = useEspacio();
   const amplio = useEsAncho(900);
   const [datos, setDatos] = useState<Institucion | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -160,20 +168,31 @@ function Panel({ sesion, onCerrar }: { sesion: SesionInstitucion; onCerrar: () =
   }, [sesion.token, onCerrar]);
 
   useEffect(() => {
-    const t = setTimeout(cargar, 0);
+    const t = setTimeout(() => {
+      cargar();
+    }, 0);
     return () => clearTimeout(t);
   }, [cargar]);
 
-  // Tras cada cambio se recarga el panel y, si este dispositivo está en ese espacio, también la vista del estudiante.
+  useEffect(() => {
+    if (!esFijo && espacioCodigo !== sesion.codigo) {
+      entrarEspacio(sesion.codigo);
+    }
+  }, [esFijo, espacioCodigo, sesion.codigo, entrarEspacio]);
+
+  // Tras cada cambio se recarga el panel y, si este dispositivo está en ese espacio, también la vista pública.
   const actualizado = useCallback(async () => {
     await cargar();
-    if (espacio.codigo === sesion.codigo) espacio.recargar();
-  }, [cargar, espacio, sesion.codigo]);
+    if (espacioCodigo === sesion.codigo || (sesion.codigo === CODIGO_CIUDAD && espacioEsCiudad)) {
+      recargarEspacio();
+    }
+  }, [cargar, espacioCodigo, espacioEsCiudad, recargarEspacio, sesion.codigo]);
 
   if (!datos) {
     return <Pantalla ancho={960}>{error ? <Aviso tono="error" texto={error} /> : <Cargando texto="Cargando tu panel…" />}</Pantalla>;
   }
 
+  const esCiudad = datos.codigo === CODIGO_CIUDAD;
   const urlApk = datos.apkUrl ?? api.apkUrl(datos.codigo);
   const urlQr = api.qrUrl(datos.codigo);
 
@@ -181,25 +200,40 @@ function Panel({ sesion, onCerrar }: { sesion: SesionInstitucion; onCerrar: () =
     <Pantalla ancho={1040}>
       <Encabezado
         titulo={datos.nombre}
-        subtitulo={`Sesión de ${sesion.administrador} · código ${datos.codigo}`}
-        accion={<Boton texto="Cerrar sesión" icono="log-out-outline" variante="secundario" pequeno onPress={onCerrar} />}
+        subtitulo={
+          esCiudad
+            ? `Administrador del sistema por defecto · ${sesion.administrador}`
+            : `Sesión de ${sesion.administrador} · código ${datos.codigo}`
+        }
+        accion={
+          <Boton
+            texto="Cerrar sesión"
+            icono="log-out-outline"
+            variante="secundario"
+            pequeno
+            onPress={() => {
+              if (!esFijo) salirEspacio();
+              onCerrar();
+            }}
+          />
+        }
       />
 
       <View style={[styles.columnas, amplio && { flexDirection: 'row' }]}>
         <Tarjeta style={[styles.qr, amplio && { width: 320 }]}>
-          <Text style={styles.titulo}>QR de tu institución (APK)</Text>
+          <Text style={styles.titulo}>{esCiudad ? 'QR de la app por defecto (APK)' : 'QR de tu institución (APK)'}</Text>
           <Image source={{ uri: urlQr }} style={styles.qrImagen} contentFit="contain" accessibilityLabel={`Código QR para descargar el APK de ${datos.nombre}`} />
-          <Text style={[T.nota, { textAlign: 'center' }]} selectable>
-            {urlApk}
-          </Text>
           <View style={styles.filaBotones}>
             <Boton texto="Descargar APK" icono="phone-portrait-outline" pequeno onPress={() => Linking.openURL(urlApk)} />
             <Boton texto="Descargar QR" icono="download-outline" variante="secundario" pequeno onPress={() => Linking.openURL(urlQr)} />
-            <Boton texto="Ver como estudiante" icono="eye-outline" variante="fantasma" pequeno onPress={() => router.push({ pathname: '/espacio', params: { inst: datos.codigo } })} />
+            <Boton
+              texto={esCiudad ? 'Ver eventos de la ciudad' : 'Ver como estudiante'}
+              icono="eye-outline"
+              variante="fantasma"
+              pequeno
+              onPress={() => router.push({ pathname: '/espacio', params: { inst: datos.codigo } })}
+            />
           </View>
-          <Text style={[T.nota, { textAlign: 'center' }]}>
-            Cada institución tiene su propio QR y su propio APK. Al escanearlo desde el móvil se descarga automáticamente la app de {datos.nombre}, y las próximas actividades se actualizan solas al conectarse a internet.
-          </Text>
         </Tarjeta>
 
         <View style={{ flex: 1, alignSelf: 'stretch' }}>
@@ -212,7 +246,7 @@ function Panel({ sesion, onCerrar }: { sesion: SesionInstitucion; onCerrar: () =
       <Actividades datos={datos} token={sesion.token} onCambio={actualizado} />
 
       <View style={styles.pie}>
-        <Text style={[T.secundario, { flex: 1, minWidth: 220 }]}>¿Necesitas otra herramienta para tu institución?</Text>
+        <Text style={[T.secundario, { flex: 1, minWidth: 220 }]}>¿Necesitas otra herramienta?</Text>
         <Boton texto="Sugerir a los desarrolladores" icono="bulb-outline" variante="secundario" onPress={() => setSugerir(true)} />
       </View>
       <SugerenciaModal visible={sugerir} onCerrar={() => setSugerir(false)} institucionCodigo={datos.codigo} origen="institucion" />
@@ -240,8 +274,7 @@ function Modulos({ datos, token, onCambio }: { datos: Institucion; token: string
 
   return (
     <Tarjeta style={{ flex: 1 }}>
-      <Text style={styles.titulo}>Herramientas para tus estudiantes</Text>
-      <Text style={T.nota}>Actívalas con un toque. Ninguna pide datos ni evalúa a los estudiantes.</Text>
+      <Text style={styles.titulo}>Herramientas activas</Text>
       <View style={{ gap: E.s }}>
         {ORDEN_MODULOS.map((m) => {
           const activo = datos.modulos.includes(m);
@@ -310,7 +343,7 @@ function PlanDeBienestar({ datos, token, onCambio }: { datos: Institucion; token
     setTrabajando(true);
     try {
       const n = await api.inst.publicarPlan(token, archivo);
-      setEstado({ ok: true, texto: `Plan publicado: ${n} actividades. Tus estudiantes ya lo ven.` });
+      setEstado({ ok: true, texto: `Plan publicado: ${n} actividades.` });
       setPrevia(null);
       setArchivo(null);
       onCambio();
@@ -335,21 +368,16 @@ function PlanDeBienestar({ datos, token, onCambio }: { datos: Institucion; token
 
   return (
     <Seccion titulo="Plan de bienestar">
-      <Text style={T.secundario}>
-        Tu oferta permanente (deportes, arte, salud…). Llénala en la plantilla de Excel y cárgala: verás una vista previa antes
-        de publicar. Publicar reemplaza el plan actual.
-      </Text>
       <Tarjeta>
         <View style={styles.planEstado}>
           <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
             <Text style={styles.titulo}>
               {datos.actividadesPlan > 0 ? `Plan actual: ${datos.actividadesPlan} actividades` : 'Aún no has publicado un plan'}
             </Text>
-            <Text style={T.nota}>Los estudiantes lo buscan desde «Mi institución» → «Plan de bienestar».</Text>
           </View>
           {datos.actividadesPlan > 0 && (
             <Boton
-              texto="Ver como estudiante"
+              texto="Ver plan"
               icono="eye-outline"
               variante="secundario"
               pequeno
@@ -363,7 +391,6 @@ function PlanDeBienestar({ datos, token, onCambio }: { datos: Institucion; token
             <Text style={styles.pasoNumero}>1</Text>
             <View style={{ flex: 1, gap: E.s }}>
               <Text style={T.cuerpoFuerte}>Descarga la plantilla</Text>
-              <Text style={T.nota}>Trae instrucciones, ejemplos y una lista de categorías.</Text>
               <Boton
                 texto="Descargar plantilla"
                 icono="download-outline"
@@ -378,7 +405,7 @@ function PlanDeBienestar({ datos, token, onCambio }: { datos: Institucion; token
             <Text style={styles.pasoNumero}>2</Text>
             <View style={{ flex: 1, gap: E.s }}>
               <Text style={T.cuerpoFuerte}>Carga tu Excel</Text>
-              <Text style={T.nota}>{archivo ? `Archivo: ${archivo.name}` : 'Formato .xlsx, hasta 300 actividades.'}</Text>
+              <Text style={T.nota}>{archivo ? `Archivo: ${archivo.name}` : 'Formato .xlsx'}</Text>
               <Boton
                 texto={archivo ? 'Cargar otro archivo' : 'Cargar Excel'}
                 icono="cloud-upload-outline"
@@ -399,7 +426,7 @@ function PlanDeBienestar({ datos, token, onCambio }: { datos: Institucion; token
               tono={previa.conErrores > 0 ? 'alerta' : 'info'}
               texto={
                 previa.conErrores > 0
-                  ? `${previa.validas} filas listas y ${previa.conErrores} con errores. Corrígelas en el Excel y vuelve a cargarlo; no se publica nada a medias.`
+                  ? `${previa.validas} filas listas y ${previa.conErrores} con errores.`
                   : `${previa.validas} actividades listas para publicar.`
               }
             />
@@ -466,23 +493,49 @@ function PlanDeBienestar({ datos, token, onCambio }: { datos: Institucion; token
 }
 
 function Lineas({ datos, token, onCambio }: { datos: Institucion; token: string; onCambio: () => void }) {
+  const [editandoId, setEditandoId] = useState<number | null>(null);
   const [nombre, setNombre] = useState('');
   const [telefono, setTelefono] = useState('');
   const [whatsApp, setWhatsApp] = useState('');
+  const [direccion, setDireccion] = useState('');
   const [horario, setHorario] = useState(HORARIOS[0]);
   const [descripcion, setDescripcion] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
-  async function crear() {
+  function limpiarFormulario() {
+    setEditandoId(null);
+    setNombre('');
+    setTelefono('');
+    setWhatsApp('');
+    setDireccion('');
+    setHorario(HORARIOS[0]);
+    setDescripcion('');
+    setError(null);
+  }
+
+  function iniciarEdicion(s: Servicio) {
+    setEditandoId(s.id);
+    setNombre(s.nombre);
+    setTelefono(s.telefono ?? '');
+    setWhatsApp(s.whatsApp ? s.whatsApp.replace(/^57/, '') : '');
+    setDireccion(s.direccion ?? '');
+    setHorario(s.horario || HORARIOS[0]);
+    setDescripcion(s.descripcion ?? '');
+    setError(null);
+  }
+
+  async function guardar() {
     setEnviando(true);
     setError(null);
     try {
-      await api.inst.crearLinea(token, { nombre, telefono, whatsApp, horario, descripcion });
-      setNombre('');
-      setTelefono('');
-      setWhatsApp('');
-      setDescripcion('');
+      const payload = { nombre, telefono, whatsApp, direccion, horario, descripcion };
+      if (editandoId !== null) {
+        await api.inst.editarLinea(token, editandoId, payload);
+      } else {
+        await api.inst.crearLinea(token, payload);
+      }
+      limpiarFormulario();
       onCambio();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar la línea.');
@@ -491,26 +544,25 @@ function Lineas({ datos, token, onCambio }: { datos: Institucion; token: string;
     }
   }
 
+  const esCiudad = datos.codigo === CODIGO_CIUDAD;
+
   return (
-    <Seccion titulo="Líneas de bienestar">
-      <Text style={T.secundario}>
-        Se publican en tu espacio con tu institución como fuente y la fecha de hoy. Reconfírmalas al menos cada 90 días o se ocultan
-        automáticamente.
-      </Text>
+    <Seccion titulo={esCiudad ? 'Rutas y líneas de ayuda de la ciudad' : 'Líneas de bienestar'}>
       {datos.servicios.length > 0 && (
         <View style={styles.tabla}>
           {datos.servicios.map((s, i) => (
-            <View key={s.id} style={[styles.fila, i > 0 && styles.filaBorde]}>
+            <View key={s.id} style={[styles.fila, i > 0 && styles.filaBorde, editandoId === s.id && { backgroundColor: C.amarillo }]}>
               <View style={{ flex: 2, minWidth: 200, gap: 2 }}>
                 <Text style={T.cuerpoFuerte}>{s.nombre}</Text>
                 <Text style={T.nota}>
-                  {[s.telefono && formatearTelefono(s.telefono), s.whatsApp && 'WhatsApp', s.horario].filter(Boolean).join(' · ')}
+                  {[s.telefono && formatearTelefono(s.telefono), s.whatsApp && 'WhatsApp', s.direccion, s.horario].filter(Boolean).join(' · ')}
                 </Text>
               </View>
               <View style={{ flex: 1, minWidth: 160 }}>
                 <EstadoVigenciaVista s={s} />
               </View>
               <View style={styles.filaBotones}>
+                <Boton texto="Editar" icono="create-outline" variante="secundario" pequeno onPress={() => iniciarEdicion(s)} />
                 <Boton texto="Reconfirmar" icono="checkmark" variante="secundario" pequeno onPress={() => api.inst.reconfirmarLinea(token, s.id).then(onCambio)} />
                 <Boton texto="Quitar" icono="trash-outline" variante="fantasma" pequeno onPress={() => api.inst.eliminarLinea(token, s.id).then(onCambio)} />
               </View>
@@ -519,7 +571,7 @@ function Lineas({ datos, token, onCambio }: { datos: Institucion; token: string;
         </View>
       )}
       <Tarjeta>
-        <Text style={styles.titulo}>Agregar una línea</Text>
+        <Text style={styles.titulo}>{editandoId !== null ? 'Editar línea de ayuda' : 'Agregar una línea'}</Text>
         <View style={styles.campos}>
           <View style={styles.campo}>
             <Campo etiqueta="Nombre" value={nombre} onChangeText={setNombre} placeholder="Ej.: Bienestar Universitario" />
@@ -529,6 +581,9 @@ function Lineas({ datos, token, onCambio }: { datos: Institucion; token: string;
           </View>
           <View style={styles.campo}>
             <Campo etiqueta="WhatsApp (opcional)" value={whatsApp} onChangeText={setWhatsApp} keyboardType="phone-pad" placeholder="Celular de 10 dígitos" />
+          </View>
+          <View style={styles.campo}>
+            <Campo etiqueta="Dirección (opcional)" value={direccion} onChangeText={setDireccion} placeholder="Ej.: Calle 40 #33-64" />
           </View>
         </View>
         <View style={{ gap: E.s }}>
@@ -540,9 +595,19 @@ function Lineas({ datos, token, onCambio }: { datos: Institucion; token: string;
           </View>
         </View>
         <Campo etiqueta="Descripción (opcional)" value={descripcion} onChangeText={setDescripcion} placeholder="Qué orientación ofrece" />
-        <Text style={T.nota}>Usa solo canales institucionales, nunca números personales del equipo.</Text>
         {error && <Aviso tono="error" texto={error} />}
-        <Boton texto="Publicar línea" icono="add" onPress={crear} cargando={enviando} deshabilitado={!nombre.trim()} style={{ alignSelf: 'flex-start' }} />
+        <View style={styles.filaBotonesIzq}>
+          <Boton
+            texto={editandoId !== null ? 'Guardar cambios' : 'Publicar línea'}
+            icono={editandoId !== null ? 'checkmark' : 'add'}
+            onPress={guardar}
+            cargando={enviando}
+            deshabilitado={!nombre.trim()}
+          />
+          {editandoId !== null && (
+            <Boton texto="Cancelar edición" variante="fantasma" onPress={limpiarFormulario} />
+          )}
+        </View>
       </Tarjeta>
     </Seccion>
   );
@@ -558,6 +623,8 @@ function fechaLocal(dias: number, hhmm: string) {
 }
 
 function Actividades({ datos, token, onCambio }: { datos: Institucion; token: string; onCambio: () => void }) {
+  const [editandoId, setEditandoId] = useState<number | null>(null);
+  const [fechaEditando, setFechaEditando] = useState<string | null>(null);
   const [titulo, setTitulo] = useState('');
   const [lugar, setLugar] = useState('');
   const [descripcion, setDescripcion] = useState('');
@@ -567,6 +634,7 @@ function Actividades({ datos, token, onCambio }: { datos: Institucion; token: st
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
+<<<<<<< HEAD
   async function crear() {
     const hhmm = /^([01]?\d|2[0-3]):([0-5]\d)$/;
     if (!hhmm.test(inicio.trim()) || !hhmm.test(fin.trim())) {
@@ -584,38 +652,82 @@ function Actividades({ datos, token, onCambio }: { datos: Institucion; token: st
       setTitulo('');
       setLugar('');
       setDescripcion('');
+=======
+  function limpiarFormulario() {
+    setEditandoId(null);
+    setFechaEditando(null);
+    setTitulo('');
+    setLugar('');
+    setDescripcion('');
+    setDias(1);
+    setError(null);
+  }
+
+  function iniciarEdicion(a: Actividad) {
+    setEditandoId(a.id);
+    setFechaEditando(a.fecha);
+    setTitulo(a.titulo);
+    setLugar(a.lugar);
+    setDescripcion(a.descripcion ?? '');
+    setDias(0);
+    setError(null);
+  }
+
+  async function guardar() {
+    setEnviando(true);
+    setError(null);
+    try {
+      let fechaIso: string;
+      if (editandoId !== null && dias === 0 && fechaEditando) {
+        fechaIso = fechaEditando;
+      } else {
+        const fecha = new Date();
+        fecha.setDate(fecha.getDate() + (dias > 0 ? dias : 1));
+        fecha.setHours(15, 0, 0, 0);
+        fechaIso = fecha.toISOString();
+      }
+      if (editandoId !== null) {
+        await api.inst.editarActividad(token, editandoId, { titulo, descripcion, lugar, fecha: fechaIso });
+      } else {
+        await api.inst.crearActividad(token, { titulo, descripcion, lugar, fecha: fechaIso });
+      }
+      limpiarFormulario();
+>>>>>>> f5c93e628176ab94ff10ab9695724c6c208d78ec
       onCambio();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo publicar.');
+      setError(e instanceof Error ? e.message : 'No se pudo guardar.');
     } finally {
       setEnviando(false);
     }
   }
 
+  const esCiudad = datos.codigo === CODIGO_CIUDAD;
+
   return (
-    <Seccion titulo="Actividades de bienestar">
-      <Text style={T.secundario}>
-        Las próximas actividades que publiques aquí se sincronizan automáticamente en la app de tus estudiantes al conectarse a internet, sin que tengan que volver a descargar la aplicación.
-      </Text>
+    <Seccion titulo={esCiudad ? 'Eventos y talleres en la ciudad' : 'Actividades y talleres de bienestar'}>
       {datos.actividades.length > 0 && (
         <View style={styles.tabla}>
           {datos.actividades.map((a, i) => (
-            <View key={a.id} style={[styles.fila, i > 0 && styles.filaBorde]}>
+            <View key={a.id} style={[styles.fila, i > 0 && styles.filaBorde, editandoId === a.id && { backgroundColor: C.amarillo }]}>
               <View style={{ flex: 1, minWidth: 220, gap: 2 }}>
                 <Text style={T.cuerpoFuerte}>{a.titulo}</Text>
+                {a.descripcion ? <Text style={T.nota}>{a.descripcion}</Text> : null}
                 <Text style={T.nota}>
                   {new Date(a.fecha).toLocaleString('es-CO', { weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} ·{' '}
                   {a.lugar}
                 </Text>
               </View>
               {a.esDemo && <Etiqueta texto="Ficticia" />}
-              <Boton texto="Quitar" icono="trash-outline" variante="fantasma" pequeno onPress={() => api.inst.eliminarActividad(token, a.id).then(onCambio)} />
+              <View style={styles.filaBotones}>
+                <Boton texto="Editar" icono="create-outline" variante="secundario" pequeno onPress={() => iniciarEdicion(a)} />
+                <Boton texto="Quitar" icono="trash-outline" variante="fantasma" pequeno onPress={() => api.inst.eliminarActividad(token, a.id).then(onCambio)} />
+              </View>
             </View>
           ))}
         </View>
       )}
       <Tarjeta>
-        <Text style={styles.titulo}>Publicar una actividad</Text>
+        <Text style={styles.titulo}>{editandoId !== null ? 'Editar taller o actividad' : 'Publicar una actividad'}</Text>
         <View style={styles.campos}>
           <View style={styles.campo}>
             <Campo etiqueta="Título" value={titulo} onChangeText={setTitulo} placeholder="Ej.: Taller de manejo del tiempo" />
@@ -628,6 +740,9 @@ function Actividades({ datos, token, onCambio }: { datos: Institucion; token: st
         <View style={{ gap: E.s }}>
           <Text style={[T.notaFuerte, { color: C.texto }]}>Cuándo</Text>
           <View style={styles.chips}>
+            {editandoId !== null && (
+              <Chip texto="Mantener fecha actual" activo={dias === 0} onPress={() => setDias(0)} />
+            )}
             {DIAS.map((d) => (
               <Chip key={d.dias} texto={d.texto} activo={dias === d.dias} onPress={() => setDias(d.dias)} />
             ))}
@@ -643,7 +758,18 @@ function Actividades({ datos, token, onCambio }: { datos: Institucion; token: st
         </View>
         <Text style={T.nota}>La tarjeta aparece al instante en la app de tus estudiantes y se oculta sola 10 minutos después de la hora de fin.</Text>
         {error && <Aviso tono="error" texto={error} />}
-        <Boton texto="Publicar actividad" icono="add" onPress={crear} cargando={enviando} deshabilitado={!titulo.trim() || !lugar.trim()} style={{ alignSelf: 'flex-start' }} />
+        <View style={styles.filaBotonesIzq}>
+          <Boton
+            texto={editandoId !== null ? 'Guardar cambios' : 'Publicar actividad'}
+            icono={editandoId !== null ? 'checkmark' : 'add'}
+            onPress={guardar}
+            cargando={enviando}
+            deshabilitado={!titulo.trim() || !lugar.trim()}
+          />
+          {editandoId !== null && (
+            <Boton texto="Cancelar edición" variante="fantasma" onPress={limpiarFormulario} />
+          )}
+        </View>
       </Tarjeta>
     </Seccion>
   );

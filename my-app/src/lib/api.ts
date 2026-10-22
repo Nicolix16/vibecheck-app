@@ -218,13 +218,17 @@ export class ApiError extends Error {
   }
 }
 
+export const CODIGO_CIUDAD = 'CIUDAD';
+
 /**
  * Espacio institucional activo (lo abre el QR de cada colegio o universidad).
- * Cuando hay uno, el directorio, la ruta y el asistente incluyen también sus líneas propias.
+ * Cuando hay uno educativo, el directorio, la ruta y el asistente incluyen también sus líneas propias.
+ * En la vista por defecto (`CIUDAD`), solo se consultan las rutas de la ciudad.
  */
 let espacioActivo: string | null = null;
 export function fijarEspacioApi(codigo: string | null) {
-  espacioActivo = codigo;
+  const c = codigo?.trim().toUpperCase() ?? null;
+  espacioActivo = c && c !== CODIGO_CIUDAD ? c : null;
 }
 const conEspacio = (ruta: string) =>
   espacioActivo ? `${ruta}${ruta.includes('?') ? '&' : '?'}inst=${encodeURIComponent(espacioActivo)}` : ruta;
@@ -389,7 +393,7 @@ export const api = {
     sugerencias: (clave: string) => pedir<Sugerencia[]>('/api/admin/sugerencias', { claveAdmin: clave }),
   },
 
-  /** Administrador de bienestar de una institución (sesión con token). */
+  /** Administrador de bienestar de una institución o del sistema por defecto de la ciudad (sesión con token). */
   inst: {
     login: (usuario: string, clave: string) =>
       pedir<SesionInstitucion>('/api/inst/login', { method: 'POST', body: JSON.stringify({ usuario, clave }) }),
@@ -409,11 +413,26 @@ export const api = {
           horario: l.horario,
         }),
       }),
+    editarLinea: (token: string, id: number, l: NuevaLinea) =>
+      pedir<Servicio>(`/api/inst/servicios/${id}`, {
+        method: 'PUT',
+        tokenInst: token,
+        body: JSON.stringify({
+          nombre: l.nombre,
+          descripcion: l.descripcion || null,
+          telefono: l.telefono || null,
+          whatsApp: l.whatsApp || null,
+          direccion: l.direccion || null,
+          horario: l.horario,
+        }),
+      }),
     reconfirmarLinea: (token: string, id: number) =>
       pedir<void>(`/api/inst/servicios/${id}/reconfirmar`, { method: 'POST', tokenInst: token }),
     eliminarLinea: (token: string, id: number) => pedir<void>(`/api/inst/servicios/${id}`, { method: 'DELETE', tokenInst: token }),
     crearActividad: (token: string, a: { titulo: string; descripcion: string; fecha: string; fechaFin: string; lugar: string }) =>
       pedir<Actividad>('/api/inst/actividades', { method: 'POST', tokenInst: token, body: JSON.stringify(a) }),
+    editarActividad: (token: string, id: number, a: { titulo: string; descripcion: string; fecha: string; lugar: string }) =>
+      pedir<Actividad>(`/api/inst/actividades/${id}`, { method: 'PUT', tokenInst: token, body: JSON.stringify(a) }),
     previsualizarPlan: async (token: string, archivo: ArchivoElegido): Promise<PrevisualizacionPlan> => {
       const r = await subir<PrevisualizacionPlan>('/api/inst/plan/previsualizar', token, archivo);
       if (!r.ok) throw new ApiError(typeof r.cuerpo === 'string' ? r.cuerpo : 'No se pudo leer el archivo.', r.status);

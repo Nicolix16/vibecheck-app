@@ -21,8 +21,9 @@ function cuandoActividad(a: Actividad): [string, string] {
 }
 
 /**
- * Espacio de bienestar de una institución: solo existe cuando la app se descargó/abrió
- * mediante el QR propio de esa institución. Si es un usuario por defecto, redirige al inicio.
+ * Espacio de bienestar:
+ * - Por defecto (`esCiudad`): muestra los eventos, actividades, plan y herramientas de la ciudad (Villavicencio).
+ * - En una institución educativa (`esInstitucion`): muestra la sección «Mi institución» de ese colegio o universidad.
  */
 export default function EspacioScreen() {
   const router = useRouter();
@@ -36,7 +37,7 @@ export default function EspacioScreen() {
     if (espacio.cargando || espacio.codigo) {
       return (
         <Pantalla ancho={640}>
-          <Cargando texto="Abriendo el espacio de tu institución…" />
+          <Cargando texto={espacio.esCiudad ? 'Cargando eventos de la ciudad…' : 'Abriendo el espacio de tu institución…'} />
         </Pantalla>
       );
     }
@@ -44,6 +45,7 @@ export default function EspacioScreen() {
   }
 
   const d = espacio.datos;
+  const esCiudad = espacio.esCiudad;
   const modulos = ORDEN_MODULOS.filter((m) => d.modulos.includes(m));
   // Se ocultan solas 10 minutos después de su hora de fin, también sin conexión.
   const actividades = d.actividades.filter((a) => actividadVisible(a, ahora));
@@ -53,26 +55,67 @@ export default function EspacioScreen() {
       <View style={styles.hero}>
         <View style={styles.heroCabecera}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.kicker}>Mi institución · {d.codigo}</Text>
+            <Text style={styles.kicker}>
+              {esCiudad ? 'Villavicencio · Bienestar y cultura' : `Mi institución · ${d.codigo}`}
+            </Text>
             <Text style={T.titulo} accessibilityRole="header">
-              {d.nombre}
+              {esCiudad ? 'Eventos y bienestar en la ciudad' : d.nombre}
             </Text>
           </View>
           {d.esDemo && <Etiqueta texto="Institución ficticia" />}
         </View>
       </View>
 
+      <Seccion
+        titulo={esCiudad ? 'Próximos eventos y talleres en la ciudad' : 'Próximas actividades'}
+        accion={
+          <Estado
+            icono={espacio.enLinea ? 'cloud-done-outline' : 'cloud-offline-outline'}
+            texto={espacio.enLinea ? 'En línea' : 'Sin conexión'}
+            color={espacio.enLinea ? C.exito : C.textoSecundario}
+          />
+        }>
+        {d.actividades.length === 0 ? (
+          <Text style={T.secundario}>
+            {esCiudad ? 'No hay próximos eventos programados por ahora.' : 'No hay próximas actividades programadas.'}
+          </Text>
+        ) : (
+          <View style={styles.lista}>
+            {d.actividades.map((a, i) => {
+              const f = partesFecha(a.fecha);
+              return (
+                <View key={a.id} style={[styles.actividad, i > 0 && styles.separador]}>
+                  <View style={styles.fecha} accessibilityLabel={`${f.dia} de ${f.mes}`}>
+                    <Text style={styles.fechaDia}>{f.dia}</Text>
+                    <Text style={styles.fechaMes}>{f.mes}</Text>
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={T.cuerpoFuerte}>{a.titulo}</Text>
+                    {a.descripcion ? <Text style={T.nota}>{a.descripcion}</Text> : null}
+                    <Text style={T.nota}>
+                      {f.detalle} · {a.lugar}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </Seccion>
+
       {d.actividadesPlan > 0 && (
         <Pressable
           onPress={() => router.push('/plan')}
           accessibilityRole="link"
-          accessibilityLabel={`Plan de bienestar: ${d.actividadesPlan} actividades`}
+          accessibilityLabel={`Oferta permanente: ${d.actividadesPlan} actividades`}
           style={({ pressed }) => [styles.plan, pressed && hundido]}>
           <View style={styles.moduloIcono}>
             <Icono nombre="calendar-outline" tam={22} color={C.tinta} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.moduloTitulo}>Plan de bienestar</Text>
+            <Text style={styles.moduloTitulo}>
+              {esCiudad ? 'Agenda cultural y deportiva de la ciudad' : 'Plan de bienestar'}
+            </Text>
             <Text style={[T.nota, { color: C.texto }]}>{d.actividadesPlan} actividades disponibles</Text>
           </View>
           <Icono nombre="arrow-forward" tam={20} color={C.tinta} />
@@ -116,7 +159,7 @@ export default function EspacioScreen() {
         </Seccion>
       )}
 
-      <Seccion titulo="Líneas de tu institución">
+      <Seccion titulo={esCiudad ? 'Rutas de ayuda de la ciudad' : 'Líneas de tu institución'}>
         {d.servicios.length === 0 ? (
           <Text style={T.secundario}>Sin líneas registradas por ahora.</Text>
         ) : (
@@ -128,6 +171,7 @@ export default function EspacioScreen() {
         )}
       </Seccion>
 
+<<<<<<< HEAD
       <Seccion
         titulo="Próximas actividades"
         accion={
@@ -162,9 +206,11 @@ export default function EspacioScreen() {
         )}
       </Seccion>
 
+=======
+>>>>>>> f5c93e628176ab94ff10ab9695724c6c208d78ec
       <View style={styles.pie}>
         <Boton texto="Sugerir una mejora" icono="bulb-outline" variante="secundario" onPress={() => setSugerir(true)} />
-        {!espacio.esFijo && <Enlace texto="Salir de este espacio" icono="log-out-outline" onPress={espacio.salir} />}
+        {!esCiudad && !espacio.esFijo && <Enlace texto="Volver a la vista de la ciudad" icono="log-out-outline" onPress={espacio.salir} />}
       </View>
 
       <SugerenciaModal visible={sugerir} onCerrar={() => setSugerir(false)} institucionCodigo={d.codigo} origen="estudiante" />
