@@ -1,7 +1,7 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Image } from 'expo-image';
 import { Slot, usePathname, useRouter } from 'expo-router';
-import { useState, type ComponentProps } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -41,6 +41,26 @@ export default function AppShell() {
   const espacio = useEspacio();
   const itemEspacio = espacio.esInstitucion ? NAV_INSTITUCION : NAV_CIUDAD;
   const nav = [NAV[0], itemEspacio, ...NAV.slice(1)];
+  const toquesMarca = useRef<{ cantidad: number; ultimo: number }>({ cantidad: 0, ultimo: 0 });
+
+  function alTocarMarca() {
+    const ahora = Date.now();
+    if (ahora - toquesMarca.current.ultimo < 1500) {
+      toquesMarca.current.cantidad += 1;
+    } else {
+      toquesMarca.current.cantidad = 1;
+    }
+    toquesMarca.current.ultimo = ahora;
+
+    if (toquesMarca.current.cantidad >= 5) {
+      toquesMarca.current.cantidad = 0;
+      router.push('/colegio');
+      return;
+    }
+    if (pathname !== '/') {
+      router.push('/');
+    }
+  }
 
   const activo = (href: Ruta) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
 
@@ -49,7 +69,7 @@ export default function AppShell() {
       <SafeAreaView style={styles.escritorio} edges={['top', 'bottom']}>
         <View style={[styles.panel, colapsado && styles.panelColapsado]}>
           <View style={[styles.panelCabecera, colapsado && { flexDirection: 'column', gap: E.m }]}>
-            <Pressable onPress={() => router.push('/')} accessibilityRole="link" accessibilityLabel="VibeCheck, ir al inicio">
+            <Pressable onPress={alTocarMarca} accessibilityRole="link" accessibilityLabel="VibeCheck, ir al inicio">
               <Text style={[styles.marca, colapsado && styles.marcaColapsada]}>{colapsado ? 'V' : 'VibeCheck'}</Text>
               {!colapsado && espacio.esInstitucion && espacio.datos && (
                 <Text style={styles.espacioNombre} numberOfLines={2}>
@@ -92,20 +112,6 @@ export default function AppShell() {
 
           <View style={{ flex: 1 }} />
 
-          <Pressable
-            onPress={() => router.push('/colegio')}
-            accessibilityRole="link"
-            accessibilityLabel="Acceso para instituciones"
-            style={({ pressed }) => [
-              styles.accesoInst,
-              colapsado && { justifyContent: 'center', paddingHorizontal: 0 },
-              pathname.startsWith('/colegio') && styles.accesoInstActivo,
-              pressed && hundido,
-            ]}>
-            <Icono nombre="business-outline" tam={colapsado ? 22 : 18} color={C.tinta} />
-            {!colapsado && <Text style={styles.accesoInstTexto}>Acceso instituciones</Text>}
-          </Pressable>
-
           <BotonPedirAyuda onPress={() => setAyuda(true)} compacto={colapsado} />
         </View>
 
@@ -122,7 +128,7 @@ export default function AppShell() {
   return (
     <SafeAreaView style={styles.movil} edges={['top', 'bottom']}>
       <View style={styles.cabecera}>
-        <Pressable onPress={() => router.push('/')} accessibilityRole="link" accessibilityLabel="VibeCheck, ir al inicio">
+        <Pressable onPress={alTocarMarca} accessibilityRole="link" accessibilityLabel="VibeCheck, ir al inicio">
           <Text style={styles.marcaMovil}>VibeCheck</Text>
           {espacio.esInstitucion && espacio.datos && (
             <Text style={styles.espacioNombre} numberOfLines={1}>
@@ -138,13 +144,6 @@ export default function AppShell() {
             accessibilityLabel="Pedir ayuda ahora: ver líneas de atención 24 horas">
             <Icono nombre="call" tam={16} color={C.textoInverso} />
             <Text style={styles.ayudaMovilTexto}>Ayuda</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => router.push('/colegio')}
-            style={({ pressed }) => [styles.accesoMovil, pressed && hundido]}
-            accessibilityRole="link"
-            accessibilityLabel="Acceso para instituciones">
-            <Icono nombre="business-outline" tam={20} color={C.tinta} />
           </Pressable>
         </View>
       </View>

@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ajo } from '@/components/ajo';
 import { Fuente } from '@/components/fuente';
 import { useEspacio } from '@/context/espacio';
-import { Boton, Enlace, Estado, FilaLista, Icono, Lista, Pantalla, useEsAncho } from '@/components/ui';
+import { Enlace, Estado, FilaLista, Icono, Lista, Pantalla, useEsAncho } from '@/components/ui';
 import { C, E, F, hundido, N, neo, R, T } from '@/constants/theme';
 import { LINEAS_RESPALDO } from '@/data/lineas-respaldo';
 import { api, type Servicio } from '@/lib/api';
@@ -166,18 +166,6 @@ export default function Inicio() {
             <Enlace texto="Qué es y qué no es esta app" onPress={guia('sobre-la-app')} />
           </View>
         </View>
-      </View>
-
-      {/* Franja compacta para instituciones */}
-      <View style={[styles.franja, amplio && styles.franjaFila]}>
-        <View style={styles.franjaIcono}>
-          <Icono nombre="school-outline" tam={22} color={C.tinta} />
-        </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={styles.tarjetaTitulo}>¿Trabajas en bienestar de un colegio o universidad?</Text>
-          <Text style={[T.nota, { color: C.texto }]}>Activa herramientas para tus estudiantes, publica tus líneas y comparte tu QR.</Text>
-        </View>
-        <Boton texto="Panel para instituciones" icono="arrow-forward" variante="secundario" pequeno onPress={() => router.push('/colegio')} />
       </View>
     </Pantalla>
   );
