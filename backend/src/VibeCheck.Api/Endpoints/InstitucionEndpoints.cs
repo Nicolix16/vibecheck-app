@@ -302,6 +302,8 @@ public static class InstitucionEndpoints
         {
             if (string.IsNullOrWhiteSpace(req.Titulo) || string.IsNullOrWhiteSpace(req.Lugar))
                 return Results.BadRequest("Título y lugar son obligatorios.");
+            if (req.FechaFin is { } fin && fin <= req.Fecha)
+                return Results.BadRequest("La hora de fin debe ser posterior a la de inicio.");
             var instId = Id(http);
             var act = await db.Actividades.FirstOrDefaultAsync(a => a.Id == id && a.InstitucionId == instId);
             if (act is null) return Results.NotFound();
@@ -309,10 +311,11 @@ public static class InstitucionEndpoints
             act.Titulo = req.Titulo.Trim();
             act.Descripcion = req.Descripcion?.Trim() ?? "";
             act.Fecha = req.Fecha;
+            act.FechaFin = req.FechaFin;
             act.Lugar = req.Lugar.Trim();
             await db.SaveChangesAsync();
             await AvisarEspacio(hub, await CodigoDe(db, instId));
-            return Results.Ok(new ActividadDto(act.Id, act.Titulo, act.Descripcion, act.Fecha, act.Lugar, act.EsDemo));
+            return Results.Ok(new ActividadDto(act.Id, act.Titulo, act.Descripcion, act.Fecha, act.Lugar, act.EsDemo, act.FechaFin));
         });
 
         inst.MapDelete("/actividades/{id:int}", async (int id, HttpContext http, AppDb db, IHubContext<VerificadorHub> hub) =>

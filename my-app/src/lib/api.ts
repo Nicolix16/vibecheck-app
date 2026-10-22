@@ -431,7 +431,7 @@ export const api = {
     eliminarLinea: (token: string, id: number) => pedir<void>(`/api/inst/servicios/${id}`, { method: 'DELETE', tokenInst: token }),
     crearActividad: (token: string, a: { titulo: string; descripcion: string; fecha: string; fechaFin: string; lugar: string }) =>
       pedir<Actividad>('/api/inst/actividades', { method: 'POST', tokenInst: token, body: JSON.stringify(a) }),
-    editarActividad: (token: string, id: number, a: { titulo: string; descripcion: string; fecha: string; lugar: string }) =>
+    editarActividad: (token: string, id: number, a: { titulo: string; descripcion: string; fecha: string; fechaFin: string; lugar: string }) =>
       pedir<Actividad>(`/api/inst/actividades/${id}`, { method: 'PUT', tokenInst: token, body: JSON.stringify(a) }),
     previsualizarPlan: async (token: string, archivo: ArchivoElegido): Promise<PrevisualizacionPlan> => {
       const r = await subir<PrevisualizacionPlan>('/api/inst/plan/previsualizar', token, archivo);

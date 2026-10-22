@@ -75,31 +75,30 @@ export default function EspacioScreen() {
             color={espacio.enLinea ? C.exito : C.textoSecundario}
           />
         }>
-        {d.actividades.length === 0 ? (
+        {actividades.length === 0 ? (
           <Text style={T.secundario}>
             {esCiudad ? 'No hay próximos eventos programados por ahora.' : 'No hay próximas actividades programadas.'}
           </Text>
         ) : (
-          <View style={styles.lista}>
-            {d.actividades.map((a, i) => {
-              const f = partesFecha(a.fecha);
-              return (
-                <View key={a.id} style={[styles.actividad, i > 0 && styles.separador]}>
-                  <View style={styles.fecha} accessibilityLabel={`${f.dia} de ${f.mes}`}>
-                    <Text style={styles.fechaDia}>{f.dia}</Text>
-                    <Text style={styles.fechaMes}>{f.mes}</Text>
+          <GrillaTarjetas>
+            {(celda) =>
+              actividades.map((a) => {
+                const [dia, horas] = cuandoActividad(a);
+                return (
+                  <View key={a.id} style={celda}>
+                    <TarjetaActividad
+                      titulo={a.titulo}
+                      categoria="Evento"
+                      cuando={dia}
+                      horas={horas}
+                      lugar={a.lugar}
+                      descripcion={a.descripcion || null}
+                    />
                   </View>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={T.cuerpoFuerte}>{a.titulo}</Text>
-                    {a.descripcion ? <Text style={T.nota}>{a.descripcion}</Text> : null}
-                    <Text style={T.nota}>
-                      {f.detalle} · {a.lugar}
-                    </Text>
-                  </View>
-                </View>
-              );
-            })}
-          </View>
+                );
+              })
+            }
+          </GrillaTarjetas>
         )}
       </Seccion>
 
@@ -171,43 +170,6 @@ export default function EspacioScreen() {
         )}
       </Seccion>
 
-<<<<<<< HEAD
-      <Seccion
-        titulo="Próximas actividades"
-        accion={
-          <Estado
-            icono={espacio.enLinea ? 'cloud-done-outline' : 'cloud-offline-outline'}
-            texto={espacio.enLinea ? 'En línea' : 'Sin conexión'}
-            color={espacio.enLinea ? C.exito : C.textoSecundario}
-          />
-        }>
-        {actividades.length === 0 ? (
-          <Text style={T.secundario}>No hay próximas actividades programadas.</Text>
-        ) : (
-          <GrillaTarjetas>
-            {(celda) =>
-              actividades.map((a) => {
-                const [dia, horas] = cuandoActividad(a);
-                return (
-                  <View key={a.id} style={celda}>
-                    <TarjetaActividad
-                      titulo={a.titulo}
-                      categoria="Evento"
-                      cuando={dia}
-                      horas={horas}
-                      lugar={a.lugar}
-                      descripcion={a.descripcion || null}
-                    />
-                  </View>
-                );
-              })
-            }
-          </GrillaTarjetas>
-        )}
-      </Seccion>
-
-=======
->>>>>>> f5c93e628176ab94ff10ab9695724c6c208d78ec
       <View style={styles.pie}>
         <Boton texto="Sugerir una mejora" icono="bulb-outline" variante="secundario" onPress={() => setSugerir(true)} />
         {!esCiudad && !espacio.esFijo && <Enlace texto="Volver a la vista de la ciudad" icono="log-out-outline" onPress={espacio.salir} />}

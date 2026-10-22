@@ -622,6 +622,9 @@ function fechaLocal(dias: number, hhmm: string) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(h)}:${p(m)}:00`;
 }
 
+/** Opción del selector de día que conserva la fecha de la actividad que se edita. */
+const MANTENER_FECHA = -1;
+
 function Actividades({ datos, token, onCambio }: { datos: Institucion; token: string; onCambio: () => void }) {
   const [editandoId, setEditandoId] = useState<number | null>(null);
   const [fechaEditando, setFechaEditando] = useState<string | null>(null);
@@ -634,25 +637,6 @@ function Actividades({ datos, token, onCambio }: { datos: Institucion; token: st
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
-<<<<<<< HEAD
-  async function crear() {
-    const hhmm = /^([01]?\d|2[0-3]):([0-5]\d)$/;
-    if (!hhmm.test(inicio.trim()) || !hhmm.test(fin.trim())) {
-      setError('Escribe las horas como 15:00 o 9:30 (formato 24 horas).');
-      return;
-    }
-    if (fechaLocal(dias, fin) <= fechaLocal(dias, inicio)) {
-      setError('La hora de fin debe ser posterior a la de inicio.');
-      return;
-    }
-    setEnviando(true);
-    setError(null);
-    try {
-      await api.inst.crearActividad(token, { titulo, descripcion, lugar, fecha: fechaLocal(dias, inicio), fechaFin: fechaLocal(dias, fin) });
-      setTitulo('');
-      setLugar('');
-      setDescripcion('');
-=======
   function limpiarFormulario() {
     setEditandoId(null);
     setFechaEditando(null);
@@ -660,39 +644,56 @@ function Actividades({ datos, token, onCambio }: { datos: Institucion; token: st
     setLugar('');
     setDescripcion('');
     setDias(1);
+    setInicio('15:00');
+    setFin('17:00');
     setError(null);
   }
 
   function iniciarEdicion(a: Actividad) {
+    const hora = (iso: string) => {
+      const d = new Date(iso);
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    };
     setEditandoId(a.id);
     setFechaEditando(a.fecha);
     setTitulo(a.titulo);
     setLugar(a.lugar);
     setDescripcion(a.descripcion ?? '');
-    setDias(0);
+    setDias(MANTENER_FECHA);
+    setInicio(hora(a.fecha));
+    setFin(a.fechaFin ? hora(a.fechaFin) : '');
     setError(null);
   }
 
   async function guardar() {
+    const hhmm = /^([01]?\d|2[0-3]):([0-5]\d)$/;
+    if (!hhmm.test(inicio.trim()) || !hhmm.test(fin.trim())) {
+      setError('Escribe las horas como 15:00 o 9:30 (formato 24 horas).');
+      return;
+    }
+    // Al editar con «Mantener fecha actual» se conserva el día y se aplican las horas escritas.
+    const diaEditando = editandoId !== null && dias === MANTENER_FECHA ? fechaEditando : null;
+    const enDia = (hhmmTexto: string) => {
+      if (!diaEditando) return fechaLocal(dias === MANTENER_FECHA ? 1 : dias, hhmmTexto);
+      const [h, m] = hhmmTexto.trim().split(':').map(Number);
+      const p = (n: number) => String(n).padStart(2, '0');
+      return `${diaEditando.slice(0, 10)}T${p(h)}:${p(m)}:00`;
+    };
+    const fecha = enDia(inicio);
+    const fechaFin = enDia(fin);
+    if (fechaFin <= fecha) {
+      setError('La hora de fin debe ser posterior a la de inicio.');
+      return;
+    }
     setEnviando(true);
     setError(null);
     try {
-      let fechaIso: string;
-      if (editandoId !== null && dias === 0 && fechaEditando) {
-        fechaIso = fechaEditando;
-      } else {
-        const fecha = new Date();
-        fecha.setDate(fecha.getDate() + (dias > 0 ? dias : 1));
-        fecha.setHours(15, 0, 0, 0);
-        fechaIso = fecha.toISOString();
-      }
       if (editandoId !== null) {
-        await api.inst.editarActividad(token, editandoId, { titulo, descripcion, lugar, fecha: fechaIso });
+        await api.inst.editarActividad(token, editandoId, { titulo, descripcion, lugar, fecha, fechaFin });
       } else {
-        await api.inst.crearActividad(token, { titulo, descripcion, lugar, fecha: fechaIso });
+        await api.inst.crearActividad(token, { titulo, descripcion, lugar, fecha, fechaFin });
       }
       limpiarFormulario();
->>>>>>> f5c93e628176ab94ff10ab9695724c6c208d78ec
       onCambio();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar.');
@@ -741,7 +742,7 @@ function Actividades({ datos, token, onCambio }: { datos: Institucion; token: st
           <Text style={[T.notaFuerte, { color: C.texto }]}>Cuándo</Text>
           <View style={styles.chips}>
             {editandoId !== null && (
-              <Chip texto="Mantener fecha actual" activo={dias === 0} onPress={() => setDias(0)} />
+              <Chip texto="Mantener fecha actual" activo={dias === MANTENER_FECHA} onPress={() => setDias(MANTENER_FECHA)} />
             )}
             {DIAS.map((d) => (
               <Chip key={d.dias} texto={d.texto} activo={dias === d.dias} onPress={() => setDias(d.dias)} />
