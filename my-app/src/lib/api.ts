@@ -69,6 +69,8 @@ export type Intencion =
   | 'SobreElAsistente'
   | 'FueraDeAlcanceClinico'
   | 'AcompanamientoHumano'
+  | 'QuitarPena'
+  | 'LineasEmergencia'
   | 'NoEntendido';
 
 export type RespuestaAsistente = {
@@ -79,6 +81,10 @@ export type RespuestaAsistente = {
   destacarLineas24: boolean;
   guias: string[];
   sugerencias: string[];
+  /** Mostrar la tarjeta "Guion Rompehielo". */
+  mostrarGuion: boolean;
+  /** Mostrar la tarjeta "Mitos vs. Realidad". */
+  mostrarMitos: boolean;
 };
 
 export type Reporte = {

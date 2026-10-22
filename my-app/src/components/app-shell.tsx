@@ -13,7 +13,7 @@ type Ruta = '/' | '/ruta' | '/asistente' | '/directorio' | '/guias';
 const NAV: { href: Ruta; label: string; icono: NombreIcono; iconoActivo: NombreIcono }[] = [
   { href: '/', label: 'Inicio', icono: 'home-outline', iconoActivo: 'home' },
   { href: '/ruta', label: 'Ruta', icono: 'compass-outline', iconoActivo: 'compass' },
-  { href: '/asistente', label: 'Asistente', icono: 'chatbubble-ellipses-outline', iconoActivo: 'chatbubble-ellipses' },
+  { href: '/asistente', label: 'VibeBot', icono: 'chatbubble-ellipses-outline', iconoActivo: 'chatbubble-ellipses' },
   { href: '/directorio', label: 'Directorio', icono: 'list-outline', iconoActivo: 'list' },
   { href: '/guias', label: 'Guías', icono: 'book-outline', iconoActivo: 'book' },
 ];

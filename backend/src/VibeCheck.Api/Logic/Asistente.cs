@@ -13,9 +13,13 @@ public enum Intencion
     SobreElAsistente,
     FueraDeAlcanceClinico,
     AcompanamientoHumano,
+    QuitarPena,
+    LineasEmergencia,
     NoEntendido,
 }
 
+/// <param name="MostrarGuion">El cliente muestra la tarjeta "Guion Rompehielo" (qué decir al llamar).</param>
+/// <param name="MostrarMitos">El cliente muestra la tarjeta "Mitos vs. Realidad" de llamar a una línea.</param>
 public record RespuestaAsistente(
     Intencion Intencion,
     string Texto,
@@ -23,41 +27,60 @@ public record RespuestaAsistente(
     IReadOnlyList<ServicioDto> Lineas24,
     bool DestacarLineas24,
     IReadOnlyList<string> Guias,
-    IReadOnlyList<string> Sugerencias);
+    IReadOnlyList<string> Sugerencias,
+    bool MostrarGuion = false,
+    bool MostrarMitos = false);
 
 /// <summary>
-/// Asistente de rutas: NO es un chatbot conversacional ni usa IA generativa.
+/// VibeBot: "Primer Validador Emocional" (ver redefinicion_vibecheck.md, Pilar B).
+/// NO es un chatbot conversacional, ni terapeuta, ni usa IA generativa.
 /// Clasifica el mensaje por palabras clave y responde SOLO con textos fijos y
-/// servicios verificados del directorio. Límites del reto:
+/// servicios verificados del directorio. Su único objetivo es:
+/// 1. Validar a la persona y quitar el tabú/la vergüenza de llamar a una línea.
+/// 2. Entregar la línea exacta con botón directo de Llamar o WhatsApp.
+/// Límites del reto:
 /// - No diagnostica, no recomienda tratamientos, no evalúa ni puntúa a la persona.
-/// - Ante cualquier mensaje sobre emociones o malestar responde siempre lo mismo:
-///   que no es la persona indicada y muestra líneas humanas 24/7.
+/// - Ante cualquier mensaje sobre emociones o malestar responde siempre lo mismo
+///   (no evalúa gravedad) y muestra líneas humanas 24/7.
+/// - No cuenta chistes ni conversa de otros temas.
 /// - No guarda ni registra el texto que escribe la persona.
 /// </summary>
 public static class Asistente
 {
     public const int MaxCaracteres = 500;
 
-    public static readonly IReadOnlyList<string> SugerenciasBase =
-    [
-        "Quiero hablar con alguien ahora",
-        "¿Hay algo por WhatsApp?",
-        "Busco ayuda para un amigo",
-        "¿Qué pasa cuando llamo?",
-        "Actividades de bienestar",
-    ];
+    /// <summary>Botones rápidos (pills) definidos en el Pilar B.</summary>
+    public const string PillPena = "Me da pena llamar, ¿qué me van a preguntar?";
+    public const string PillWhatsApp = "Necesito hablar con alguien por WhatsApp";
+    public const string PillColapsado = "Estoy colapsado con la universidad";
+    public const string PillEmergencia = "Números de emergencia 24/7";
+
+    public static readonly IReadOnlyList<string> SugerenciasBase = [PillPena, PillWhatsApp, PillColapsado, PillEmergencia];
 
     public const string TextoBienvenida =
-        "Hola, soy el asistente de rutas de VibeCheck. Te ayudo a encontrar servicios verificados en Villavicencio. " +
-        "No soy una persona ni un profesional de salud, y no guardo lo que escribes. ¿Qué estás buscando?";
+        "Hola, soy VibeBot. No soy una persona ni un profesional de salud, y no guardo lo que escribes. " +
+        "Estoy para recordarte que pedir ayuda no da pena y para conectarte en un toque con alguien que sí puede escucharte. " +
+        "¿Cómo te sientes o qué necesitas?";
 
+    /// <summary>Paso 1 (empatía + desmitificación) del flujo emocional. Texto fijo: no evalúa gravedad.</summary>
     public const string TextoAcompanamiento =
-        "Gracias por escribirlo. Yo solo busco servicios y no puedo acompañarte en esto como lo haría una persona. " +
-        "Estas líneas atienden 24 horas, todos los días, y te contesta alguien que puede escucharte y orientarte:";
+        "Totalmente válido sentirse así, no tienes por qué cargar con todo en silencio. " +
+        "A veces da pena o nervios llamar a una línea de orientación, pero es 100% confidencial, gratuito y nadie te va a juzgar ni calificar. " +
+        "Aquí te contesta una persona, en un toque:";
+
+    public const string TextoPena =
+        "Es normal que dé pena o nervios, y llamar no significa «estar loco». Ni siquiera tienes que saber qué decir al principio: " +
+        "quien contesta está entrenado para guiar la conversación, de forma gratuita y confidencial. " +
+        "Normalmente te preguntan cómo estás o en qué te pueden ayudar, y tú decides qué contar y hasta dónde. " +
+        "Si quieres, lee el guion de abajo tal cual al empezar:";
+
+    public const string TextoEmergencia =
+        "Estas líneas atienden 24 horas, todos los días, y son gratuitas. Llamar no es exagerar: " +
+        "si sientes que no puedes esperar, marca ahora y te contesta una persona.";
 
     public const string TextoClinico =
-        "No puedo diagnosticar, recomendar tratamientos ni medicamentos: eso solo lo hace un profesional de salud. " +
-        "Lo que sí puedo es mostrarte servicios verificados que orientan sobre a dónde acudir:";
+        "Qué bueno que quieras entender lo que te pasa. No puedo diagnosticar, recomendar tratamientos ni medicamentos: " +
+        "eso solo lo hace un profesional de salud. Lo que sí puedo es acercarte, sin pena y gratis, a quien te puede orientar:";
 
     // Palabras normalizadas (minúsculas, sin tildes).
     private static readonly string[] Emocional =
@@ -65,7 +88,13 @@ public static class Asistente
         "suicid", "matarme", "quitarme la vida", "hacerme dano", "lastimarme", "autolesion", "cortarme",
         "no quiero vivir", "quiero morir", "me quiero morir", "morirme", "desaparecer",
         "me siento", "estoy mal", "estoy triste", "triste", "deprimid", "ansiedad", "ansios", "angustia",
-        "panico", "no puedo mas", "llorar", "lloro", "estresad", "agobiad", "sin salida", "nadie me",
+        "panico", "no puedo mas", "no doy mas", "no aguanto", "llorar", "lloro", "estres", "agobiad", "abrumad",
+        "colapsad", "sin salida", "nadie me", "estoy solo", "estoy sola", "muy solo", "muy sola",
+    ];
+
+    private static readonly string[] Emergencia =
+    [
+        "emergencia", "urgencia", "crisis", "24/7", "24 horas", "123", "numeros de ayuda",
     ];
 
     private static readonly string[] Clinico =
@@ -74,17 +103,24 @@ public static class Asistente
         "receta", "dosis", "tratamiento", "psiquiatr", "que me recomiendas tomar",
     ];
 
+    private static readonly string[] Pena =
+    [
+        "da pena", "me da pena", "verguenza", "nervios", "miedo de llamar", "miedo a llamar", "me da miedo",
+        "que me van a preguntar", "que me preguntan", "que preguntan", "me van a juzgar", "juzgar",
+        "estar loc", "estoy loc", "creen que estoy",
+    ];
+
     private static readonly string[] ComoFunciona =
     [
-        "cuesta", "cobran", "gratis", "gratuit", "mi nombre", "anonim", "confidencial", "mis papas",
-        "mis padres", "mi familia se entera", "que pasa si llamo", "que pasa cuando llamo", "quien contesta",
-        "quien me contesta",
+        "cuesta", "cobran", "gratis", "gratuit", "eps", "mi nombre", "anonim", "confidencial", "mis papas",
+        "mis padres", "mi familia se entera", "se enteran", "facultad se entera", "que pasa si llamo",
+        "que pasa cuando llamo", "quien contesta", "quien me contesta",
     ];
 
     private static readonly string[] Decir =
     [
         "que digo", "que le digo", "que decir", "como empiezo", "como empezar", "no se que escribir",
-        "que escribo",
+        "que escribo", "guion",
     ];
 
     private static readonly string[] SobreMi =
@@ -105,42 +141,56 @@ public static class Asistente
 
     public static RespuestaAsistente Responder(string? mensaje, IReadOnlyList<ServicioDto> servicios)
     {
-        var lineas = RutaGuiada.Resolver(new RutaRequest(ParaQuien.ParaMi, Necesidad.HablarAhora), servicios).SiempreDisponibles;
+        var lineas = LineasOrdenadas(servicios);
         var t = Normalizar(mensaje ?? "");
 
         if (t.Length == 0)
             return Simple(Intencion.Saludo, TextoBienvenida, lineas);
 
         // 1. Emociones o malestar: siempre la misma respuesta, sin evaluar gravedad.
+        //    Paso 1: empatía + desmitificación. Paso 2: líneas con botón + bienestar institucional.
         if (Contiene(t, Emocional))
-            return new RespuestaAsistente(Intencion.AcompanamientoHumano, TextoAcompanamiento, [], lineas, true,
-                ["que-pasa-cuando-llamo", "que-decir"], ["¿Qué pasa cuando llamo?", "No sé qué decir"]);
+            return new RespuestaAsistente(Intencion.AcompanamientoHumano, TextoAcompanamiento, Bienestar(servicios), lineas, true,
+                ["que-pasa-cuando-llamo", "que-decir"], [PillPena, PillWhatsApp, PillEmergencia],
+                MostrarGuion: true, MostrarMitos: true);
 
-        // 2. Temas clínicos: fuera de alcance, se ofrecen servicios de orientación.
+        // 2. Números de emergencia 24/7: solo líneas verificadas, destacadas.
+        if (Contiene(t, Emergencia))
+            return new RespuestaAsistente(Intencion.LineasEmergencia, TextoEmergencia, [], lineas, true,
+                ["que-pasa-cuando-llamo"], SugerenciasBase, MostrarGuion: true);
+
+        // 3. Temas clínicos: fuera de alcance, se ofrecen servicios de orientación.
         if (Contiene(t, Clinico))
         {
             var ruta = RutaGuiada.Resolver(new RutaRequest(ParaQuien.ParaMi, Necesidad.Orientacion), servicios);
-            return new RespuestaAsistente(Intencion.FueraDeAlcanceClinico, TextoClinico, ruta.Recomendaciones, lineas, false,
+            return new RespuestaAsistente(Intencion.FueraDeAlcanceClinico, TextoClinico, ruta.Recomendaciones, lineas, true,
                 ["sobre-la-app"], SugerenciasBase);
         }
 
+        // 4. Pena o miedo de llamar: desmitificar + guion + mitos.
+        if (Contiene(t, Pena))
+            return new RespuestaAsistente(Intencion.QuitarPena, TextoPena, [], lineas, true,
+                ["que-pasa-cuando-llamo", "que-decir"], SugerenciasBase, MostrarGuion: true, MostrarMitos: true);
+
         if (Contiene(t, ComoFunciona))
-            return Guia(Intencion.ComoFuncionaLlamada,
-                "Cada línea tiene sus reglas, pero en general te contesta una persona, tú decides qué contar y puedes colgar cuando quieras. " +
-                "Puedes preguntar al inicio si tiene costo y cómo manejan tu información. Mira la guía completa:",
-                "que-pasa-cuando-llamo", lineas);
+            return new RespuestaAsistente(Intencion.ComoFuncionaLlamada,
+                "Buena pregunta, y no da pena hacerla. Las líneas públicas de orientación son gratuitas, no piden EPS y son confidenciales: " +
+                "llamar no es algo que le avisen a tu familia ni a tu universidad. Te contesta una persona, tú decides qué contar " +
+                "y puedes colgar cuando quieras. Si algo te preocupa, pregúntalo al inicio:",
+                [], lineas, true, ["que-pasa-cuando-llamo"], SugerenciasBase, MostrarGuion: true, MostrarMitos: true);
 
         if (Contiene(t, Decir))
-            return Guia(Intencion.QueDecir,
-                "No necesitas tener todo claro. Puedes empezar con: «Hola, quiero recibir orientación. ¿Me pueden ayudar?». " +
-                "En la guía hay más frases que puedes copiar o enviar por WhatsApp:",
-                "que-decir", lineas);
+            return new RespuestaAsistente(Intencion.QueDecir,
+                "No necesitas tener todo claro: quien contesta te ayuda a ordenar las ideas. " +
+                "Puedes leer este guion en voz alta o enviarlo por WhatsApp tal cual:",
+                [], lineas, true, ["que-decir"], SugerenciasBase, MostrarGuion: true);
 
         if (Contiene(t, SobreMi))
-            return Guia(Intencion.SobreElAsistente,
-                "Soy un asistente automático de búsqueda: no soy una persona ni un profesional de salud. " +
-                "Respondo solo con servicios verificados del directorio, no guardo lo que escribes y no evalúo cómo estás.",
-                "sobre-la-app", lineas);
+            return new RespuestaAsistente(Intencion.SobreElAsistente,
+                "Soy VibeBot, un asistente automático: no soy una persona ni un profesional de salud, y no reemplazo una conversación real. " +
+                "Mi único trabajo es quitarte la pena de pedir ayuda y llevarte a una línea verificada donde sí te escucha una persona. " +
+                "No guardo lo que escribes y no evalúo cómo estás.",
+                [], lineas, false, ["sobre-la-app"], SugerenciasBase);
 
         if (Contiene(t, Busqueda))
             return Buscar(t, servicios, lineas);
@@ -149,7 +199,8 @@ public static class Asistente
             return Simple(Intencion.Saludo, TextoBienvenida, lineas);
 
         return Simple(Intencion.NoEntendido,
-            "Solo puedo ayudarte a encontrar servicios verificados y explicar cómo funcionan. Prueba con una de estas opciones:",
+            "No cuento chistes ni converso de otros temas: estoy aquí para ayudarte a pedir ayuda sin pena. " +
+            "Cuéntame cómo te sientes o elige una de estas opciones:",
             lineas);
     }
 
@@ -203,17 +254,45 @@ public static class Asistente
         if (c.Para == ParaQuien.Docente) partes.Add("para tu institución");
 
         var n = ruta.Recomendaciones.Count;
-        var texto = n == 0
+        var validacion = c.Necesidad == Necesidad.Actividades
+            ? "Cuidarte también es esto. "
+            : "Buena decisión: pedir ayuda no da pena. ";
+        var texto = validacion + (n == 0
             ? $"No encontré un servicio verificado para {string.Join(", ", partes)} en este momento."
-            : $"Encontré {n} {(n == 1 ? "opción verificada" : "opciones verificadas")} para {string.Join(", ", partes)}:";
+            : $"Encontré {n} {(n == 1 ? "opción verificada" : "opciones verificadas")} para {string.Join(", ", partes)}:");
         if (ruta.Aviso is not null) texto += " " + ruta.Aviso;
 
         return new RespuestaAsistente(Intencion.BuscarServicio, texto, ruta.Recomendaciones, lineas, n == 0,
-            ruta.Guias, SugerenciasBase);
+            ruta.Guias, SugerenciasBase, MostrarGuion: c.Necesidad != Necesidad.Actividades);
     }
 
-    private static RespuestaAsistente Guia(Intencion i, string texto, string guia, IReadOnlyList<ServicioDto> lineas) =>
-        new(i, texto, [], lineas, false, [guia], SugerenciasBase);
+    /// <summary>
+    /// Líneas 24/7 verificadas en el orden del Pilar B: primero la línea local con
+    /// WhatsApp (Yo Te Escucho), luego las nacionales y al final las de emergencia.
+    /// </summary>
+    private static List<ServicioDto> LineasOrdenadas(IReadOnlyList<ServicioDto> servicios) =>
+        RutaGuiada.Resolver(new RutaRequest(ParaQuien.ParaMi, Necesidad.HablarAhora), servicios).SiempreDisponibles
+            .OrderBy(s => s.Categoria == CategoriaServicio.Urgencias)
+            .ThenByDescending(s => !string.IsNullOrEmpty(s.WhatsApp))
+            .ThenBy(s => s.Nombre)
+            .ToList();
+
+    /// <summary>Bienestar universitario/institucional con contacto verificado (nunca ocultos ni vencidos).</summary>
+    private static List<Recomendacion> Bienestar(IReadOnlyList<ServicioDto> servicios) =>
+        servicios
+            .Where(s => s.Categoria == CategoriaServicio.BienestarInstitucional
+                        && !s.ContactoOculto
+                        && s.EstadoVigencia != EstadoVigencia.Vencido)
+            .OrderBy(s => s.EsDemo)
+            .ThenBy(s => s.Nombre)
+            .Take(2)
+            .Select(s => new Recomendacion(s,
+            [
+                "Bienestar de tu institución: también puedes acudir en persona",
+                s.AbiertoAhora ? "Está abierto ahora" : $"Horario: {s.Horario}",
+                s.EsDemo ? "Dato de prueba, no es un servicio real" : "Verificado con fuente oficial",
+            ]))
+            .ToList();
 
     private static RespuestaAsistente Simple(Intencion i, string texto, IReadOnlyList<ServicioDto> lineas) =>
         new(i, texto, [], lineas, false, [], SugerenciasBase);

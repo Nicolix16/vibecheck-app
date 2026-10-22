@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { GuionRompehielo } from '@/components/apoyo-chat';
 import { ReporteModal } from '@/components/modales';
 import { ServicioCard, VIGENCIA } from '@/components/servicio-card';
 import { Aviso, Boton, Buscador, Cargando, Chip, Desplegable, Encabezado, Estado, Pantalla } from '@/components/ui';
@@ -85,6 +86,9 @@ export default function Directorio() {
             ))}
           </View>
         </Desplegable>
+        <GuionRompehielo
+          whatsApp={(servicios ?? []).find((s) => s.whatsApp && !s.contactoOculto && !s.esDemo && s.es24x7)}
+        />
       </View>
 
       {guardadoEn && (

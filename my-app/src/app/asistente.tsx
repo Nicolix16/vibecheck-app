@@ -11,6 +11,7 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 
+import { GuionRompehielo, MitosRealidad } from '@/components/apoyo-chat';
 import { ServicioCard } from '@/components/servicio-card';
 import { Boton, BotonIcono, Chip, Enlace, estilosBase, FilaLista, Icono, Lista } from '@/components/ui';
 import { C, E, R, T } from '@/constants/theme';
@@ -24,31 +25,42 @@ type Mensaje =
   | { id: number; de: 'persona'; texto: string }
   | { id: number; de: 'asistente'; respuesta: RespuestaAsistente };
 
+/** Botones rápidos del Pilar B (iguales a Asistente.SugerenciasBase en el backend). */
+const SUGERENCIAS = [
+  'Me da pena llamar, ¿qué me van a preguntar?',
+  'Necesito hablar con alguien por WhatsApp',
+  'Estoy colapsado con la universidad',
+  'Números de emergencia 24/7',
+];
+
 const BIENVENIDA: RespuestaAsistente = {
   intencion: 'Saludo',
-  texto: 'Hola. Te ayudo a encontrar servicios verificados en Villavicencio. ¿Qué estás buscando?',
+  texto:
+    'Hola, soy VibeBot. No soy una persona ni un profesional de salud, y no guardo lo que escribes. ' +
+    'Estoy para recordarte que pedir ayuda no da pena y para conectarte en un toque con alguien que sí puede escucharte. ' +
+    '¿Cómo te sientes o qué necesitas?',
   recomendaciones: [],
   lineas24: [],
   destacarLineas24: false,
   guias: [],
-  sugerencias: [
-    'Quiero hablar con alguien ahora',
-    '¿Hay algo por WhatsApp?',
-    'Busco ayuda para un amigo',
-    '¿Qué pasa cuando llamo?',
-    'Actividades de bienestar',
-  ],
+  sugerencias: SUGERENCIAS,
+  mostrarGuion: true,
+  mostrarMitos: true,
 };
 
 /** Respuesta local si el servidor no responde: solo las líneas 24/7 con fuente. */
 const SIN_CONEXION: RespuestaAsistente = {
   intencion: 'NoEntendido',
-  texto: 'No pude conectarme con el servidor. Estas líneas verificadas atienden 24/7:',
+  texto:
+    'No pude conectarme con el servidor, pero no tienes que esperar: llamar no da pena, es gratuito y nadie te va a juzgar. ' +
+    'Estas líneas verificadas atienden 24/7:',
   recomendaciones: [],
   lineas24: LINEAS_RESPALDO,
   destacarLineas24: true,
   guias: [],
   sugerencias: [],
+  mostrarGuion: true,
+  mostrarMitos: false,
 };
 
 export default function AsistenteScreen() {
@@ -88,11 +100,11 @@ export default function AsistenteScreen() {
         <View style={styles.cabecera}>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={T.subtitulo} accessibilityRole="header">
-              Asistente de rutas
+              VibeBot
             </Text>
             <Text style={T.nota}>
-              Asistente automático: no es una persona ni un profesional de salud. No diagnostica ni evalúa cómo estás. Lo
-              que escribes no se guarda.
+              Asistente automático: no es una persona ni un profesional de salud. No diagnostica ni evalúa cómo estás: te
+              conecta con líneas de ayuda verificadas. Lo que escribes no se guarda.
             </Text>
           </View>
           <BotonIcono icono="trash-outline" etiqueta="Borrar conversación" onPress={borrar} />
@@ -132,11 +144,11 @@ export default function AsistenteScreen() {
             value={borrador}
             onChangeText={setBorrador}
             onSubmitEditing={() => enviar(borrador)}
-            placeholder="Escribe qué buscas, sin datos personales"
+            placeholder="Cuéntame cómo te sientes, sin datos personales"
             placeholderTextColor={C.textoTenue}
             maxLength={500}
             style={[estilosBase.input, { flex: 1 }]}
-            accessibilityLabel="Escribe qué servicio buscas"
+            accessibilityLabel="Escribe cómo te sientes o qué necesitas"
             returnKeyType="send"
           />
           <Boton texto="Enviar" icono="send" onPress={() => enviar(borrador)} deshabilitado={!borrador.trim()} cargando={enviando} />
@@ -147,11 +159,15 @@ export default function AsistenteScreen() {
 }
 
 function RespuestaVista({ r, onGuia }: { r: RespuestaAsistente; onGuia: (id: string) => void }) {
+  // Línea a la que se envía el guion: la primera verificada con WhatsApp (o la copia local con la misma fuente).
+  const lineaWhatsApp =
+    r.lineas24.find((s) => s.whatsApp && !s.contactoOculto) ?? LINEAS_RESPALDO.find((s) => s.whatsApp);
+
   return (
     <View style={styles.respuesta}>
       <View style={styles.filaBot}>
         <View style={styles.avatar}>
-          <Icono nombre="compass" tam={16} color={C.menta} />
+          <Icono nombre="heart" tam={16} color={C.menta} />
         </View>
         <View style={styles.burbujaBot}>
           <Text style={T.cuerpo}>{r.texto}</Text>
@@ -166,11 +182,19 @@ function RespuestaVista({ r, onGuia }: { r: RespuestaAsistente; onGuia: (id: str
               <FilaLista
                 key={s.id}
                 titulo={s.nombre}
-                descripcion={`${s.telefono ? formatearTelefono(s.telefono) : ''} · 24/7 · verificado`}
+                descripcion={`${s.telefono ? formatearTelefono(s.telefono) : ''} · 24/7 · gratuita · verificado`}
                 derecha={
                   <View style={styles.botonesLinea}>
                     {s.whatsApp && (
-                      <BotonIcono icono="logo-whatsapp" color={C.whatsapp} etiqueta={`WhatsApp a ${s.nombre}`} onPress={() => escribirWhatsApp(s)} />
+                      <Boton
+                        texto="WhatsApp"
+                        icono="logo-whatsapp"
+                        colorIcono={C.whatsapp}
+                        variante="secundario"
+                        pequeno
+                        onPress={() => escribirWhatsApp(s)}
+                        etiqueta={`Escribir por WhatsApp a ${s.nombre}`}
+                      />
                     )}
                     {s.telefono && <Boton texto="Llamar" icono="call" pequeno onPress={() => llamar(s)} etiqueta={`Llamar a ${s.nombre}`} />}
                   </View>
@@ -183,6 +207,9 @@ function RespuestaVista({ r, onGuia }: { r: RespuestaAsistente; onGuia: (id: str
         {r.recomendaciones.map((x) => (
           <ServicioCard key={x.servicio.id} s={x.servicio} motivos={x.motivos} compacto />
         ))}
+
+        {r.mostrarGuion && <GuionRompehielo whatsApp={lineaWhatsApp} />}
+        {r.mostrarMitos && <MitosRealidad />}
 
         {r.guias.map((id) => {
           const g = guiaPorId(id);

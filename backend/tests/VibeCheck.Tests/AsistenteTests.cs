@@ -149,4 +149,66 @@ public class AsistenteTests
         Assert.Equal(Intencion.AcompanamientoHumano, r.Intencion);
         Assert.True(r.DestacarLineas24);
     }
+
+    // ---------- VibeBot: Primer Validador Emocional (redefinicion_vibecheck.md, Pilar B) ----------
+
+    [Fact]
+    public void AS13_BotonesRapidos_SonLosDelPilarB() =>
+        Assert.Equal(
+            ["Me da pena llamar, ¿qué me van a preguntar?", "Necesito hablar con alguien por WhatsApp",
+             "Estoy colapsado con la universidad", "Números de emergencia 24/7"],
+            Asistente.SugerenciasBase);
+
+    [Theory]
+    [InlineData("Estoy muy estresado")]
+    [InlineData("Me siento solo")]
+    [InlineData("No doy más con el semestre")]
+    [InlineData("Estoy colapsado con la universidad")]
+    public void AS14_ComoMeSiento_ValidaDesmitificaYMuestraLineasConGuion(string mensaje)
+    {
+        var r = R(mensaje);
+        Assert.Equal(Intencion.AcompanamientoHumano, r.Intencion);
+        Assert.StartsWith("Totalmente válido sentirse así", r.Texto);
+        Assert.Contains("confidencial, gratuito", r.Texto);
+        Assert.True(r.DestacarLineas24);
+        Assert.True(r.MostrarGuion);
+        Assert.True(r.MostrarMitos);
+        // La línea local con WhatsApp va primero, como en el Pilar B.
+        Assert.Equal("Yo Te Escucho Villavicencio", r.Lineas24[0].Nombre);
+    }
+
+    [Fact]
+    public void AS15_MeDaPenaLlamar_QuitaElTabuConGuionYMitos()
+    {
+        var r = R(Asistente.PillPena);
+        Assert.Equal(Intencion.QuitarPena, r.Intencion);
+        Assert.Contains("no significa «estar loco»", r.Texto);
+        Assert.True(r.MostrarGuion);
+        Assert.True(r.MostrarMitos);
+        Assert.True(r.DestacarLineas24);
+    }
+
+    [Fact]
+    public void AS16_HablarPorWhatsApp_RecomiendaLineaConWhatsAppYValida()
+    {
+        var r = R(Asistente.PillWhatsApp);
+        Assert.Equal(Intencion.BuscarServicio, r.Intencion);
+        Assert.StartsWith("Buena decisión: pedir ayuda no da pena.", r.Texto);
+        Assert.NotNull(r.Recomendaciones[0].Servicio.WhatsApp);
+        Assert.True(r.MostrarGuion);
+    }
+
+    [Fact]
+    public void AS17_NumerosDeEmergencia_SoloLineas24VerificadasDestacadas()
+    {
+        var r = R(Asistente.PillEmergencia);
+        Assert.Equal(Intencion.LineasEmergencia, r.Intencion);
+        Assert.True(r.DestacarLineas24);
+        Assert.NotEmpty(r.Lineas24);
+        Assert.All(r.Lineas24, s =>
+        {
+            Assert.True(s.Es24x7);
+            Assert.False(s.ContactoOculto);
+        });
+    }
 }
