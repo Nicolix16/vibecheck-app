@@ -1,243 +1,674 @@
+import * as DocumentPicker from 'expo-document-picker';
 import { Image } from 'expo-image';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import {
-  Aviso,
-  Boton,
-  Campo,
-  Cargando,
-  Enlace,
-  Encabezado,
-  Etiqueta,
-  Lista,
-  Pantalla,
-  Seccion,
-  Tarjeta,
-  estilosBase,
-  useEsAncho,
-} from '@/components/ui';
 import { Ajo } from '@/components/ajo';
-import { C, E, F, R, T } from '@/constants/theme';
+import { SugerenciaModal } from '@/components/modales';
+import { MODULOS, ORDEN_MODULOS } from '@/components/modulos';
+import { EstadoVigenciaVista } from '@/components/servicio-card';
+import { Aviso, Boton, Campo, Cargando, Chip, Desplegable, Encabezado, Etiqueta, Icono, Pantalla, Seccion, Tarjeta, useEsAncho } from '@/components/ui';
+import { C, E, F, N, neo, R, T } from '@/constants/theme';
+import { useEspacio } from '@/context/espacio';
 import { almacen } from '@/lib/almacen';
-import { api, type Institucion } from '@/lib/api';
+import {
+  api,
+  ApiError,
+  type ArchivoElegido,
+  type Institucion,
+  type ModuloInstitucional,
+  type PrevisualizacionPlan,
+  type SesionInstitucion,
+} from '@/lib/api';
+import { formatearTelefono } from '@/lib/contacto';
 
-const DEMOS = ['COL-DEMO-01', 'UNI-DEMO-01'];
+const CLAVE_SESION = 'vc.inst.sesion';
+const HORARIOS = ['L-V 08:00-17:00', 'L-V 07:00-19:00', 'L-S 08:00-12:00', '24/7'];
+const DIAS = [
+  { texto: 'Mañana', dias: 1 },
+  { texto: 'En 3 días', dias: 3 },
+  { texto: 'En una semana', dias: 7 },
+];
 
-function partesFecha(iso: string) {
-  const d = new Date(iso);
-  return {
-    dia: d.toLocaleDateString('es-CO', { day: 'numeric' }),
-    mes: d.toLocaleDateString('es-CO', { month: 'short' }).replace('.', ''),
-    detalle: d.toLocaleString('es-CO', { weekday: 'long', hour: '2-digit', minute: '2-digit' }),
-  };
+function leerSesion(): SesionInstitucion | null {
+  try {
+    const s = JSON.parse(almacen.leer(CLAVE_SESION) ?? 'null') as SesionInstitucion | null;
+    return s?.token && s.administrador ? s : null; // descarta sesiones del formato anterior
+  } catch {
+    return null;
+  }
 }
 
-export default function Colegio() {
-  const router = useRouter();
-  const amplio = useEsAncho();
-  const { inst, qr } = useLocalSearchParams<{ inst?: string; qr?: string }>();
-  const [codigo, setCodigo] = useState(inst ?? '');
-  const [datos, setDatos] = useState<Institucion | null>(null);
-  const [cargando, setCargando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+/** Panel del administrador de bienestar de cada institución. */
+export default function PanelInstitucion() {
+  const [sesion, setSesion] = useState<SesionInstitucion | null>(leerSesion);
 
-  const cargar = useCallback(async (c: string) => {
-    if (!c) return;
-    setCargando(true);
-    setError(null);
-    try {
-      setDatos(await api.institucion(c.trim()));
-    } catch {
-      setDatos(null);
-      setError('No encontramos esa institución. Revisa el código del cartel.');
-    } finally {
-      setCargando(false);
-    }
+  const cerrar = useCallback(() => {
+    almacen.borrar(CLAVE_SESION);
+    setSesion(null);
   }, []);
 
-  useEffect(() => {
-    if (!inst) return;
-    const t = setTimeout(() => cargar(inst), 0);
-    if (qr === '1') api.evento('QrEscaneado', undefined, inst);
-    return () => clearTimeout(t);
-  }, [inst, qr, cargar]);
-
-  const ver = (c: string) => {
-    setCodigo(c);
-    router.setParams({ inst: c.trim().toUpperCase(), qr: '' });
-  };
-
-  const appUrl = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'http://localhost:8081';
-
-  return (
-    <Pantalla ancho={860}>
-      <Encabezado
-        titulo="Colegios y universidades"
-        subtitulo="Actividades de bienestar de cada institución, junto al directorio verificado."
-      />
-
-      <View style={{ gap: E.s }}>
-        <Text style={T.notaFuerte}>Código de la institución</Text>
-        <View style={styles.busqueda}>
-          <TextInput
-            value={codigo}
-            onChangeText={setCodigo}
-            onSubmitEditing={() => ver(codigo)}
-            autoCapitalize="characters"
-            placeholder="Ej.: COL-DEMO-01"
-            placeholderTextColor={C.textoTenue}
-            style={[estilosBase.input, { flex: 1 }]}
-            accessibilityLabel="Código de la institución"
-          />
-          <Boton texto="Ver" onPress={() => ver(codigo)} deshabilitado={!codigo.trim()} />
-        </View>
-        <Text style={T.nota}>
-          De prueba:{' '}
-          {DEMOS.map((d, i) => (
-            <Text key={d}>
-              {i > 0 && ' · '}
-              <Text style={styles.enlaceTexto} onPress={() => ver(d)} accessibilityRole="link">
-                {d}
-              </Text>
-            </Text>
-          ))}
-        </Text>
-      </View>
-
-      {cargando && <Cargando />}
-      {error && <Aviso tono="error" texto={error} />}
-
-      {datos && (
-        <>
-          <Seccion>
-            <View style={{ gap: E.xs }}>
-              <View style={styles.filaTitulo}>
-                <Text style={T.titulo}>{datos.nombre}</Text>
-                {datos.esDemo && <Etiqueta texto="Institución ficticia" />}
-              </View>
-              <Text style={T.secundario}>{datos.tipo}</Text>
-            </View>
-
-            {datos.actividades.length === 0 ? (
-              <Text style={T.secundario}>Esta institución aún no ha publicado actividades.</Text>
-            ) : (
-              <Lista>
-                {datos.actividades.map((a) => {
-                  const f = partesFecha(a.fecha);
-                  return (
-                    <View key={a.id} style={styles.actividad}>
-                      <View style={styles.fecha} accessibilityLabel={`${f.dia} de ${f.mes}`}>
-                        <Text style={styles.fechaDia}>{f.dia}</Text>
-                        <Text style={styles.fechaMes}>{f.mes}</Text>
-                      </View>
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={T.cuerpoFuerte}>{a.titulo}</Text>
-                        <Text style={T.nota}>{a.descripcion}</Text>
-                        <Text style={T.nota}>
-                          {f.detalle} · {a.lugar}
-                        </Text>
-                      </View>
-                    </View>
-                  );
-                })}
-              </Lista>
-            )}
-            <Enlace texto="Ver directorio verificado" onPress={() => router.push('/directorio')} />
-          </Seccion>
-
-          <Seccion titulo="Para la institución">
-            <Ajo
-              momento="colegio"
-              tam="s"
-              mensaje="¡Pon este QR en tu cartelera! Lleva a tus estudiantes a sus actividades y al directorio verificado."
-            />
-            <View style={[styles.columnas, amplio && { flexDirection: 'row' }]}>
-              <Tarjeta style={[styles.qrTarjeta, amplio && { width: 260 }]}>
-                <Image
-                  source={{ uri: api.qrUrl(datos.codigo, appUrl) }}
-                  style={styles.qr}
-                  contentFit="contain"
-                  accessibilityLabel={`Código QR de ${datos.nombre}`}
-                />
-                <Text style={[T.nota, { textAlign: 'center' }]}>Imprime este QR para carteleras y salones.</Text>
-              </Tarjeta>
-              <PublicarActividad codigo={datos.codigo} onPublicada={() => cargar(datos.codigo)} />
-            </View>
-          </Seccion>
-        </>
-      )}
-    </Pantalla>
+  return sesion ? (
+    <Panel sesion={sesion} onCerrar={cerrar} />
+  ) : (
+    <Login
+      onEntrar={(s) => {
+        almacen.guardar(CLAVE_SESION, JSON.stringify(s));
+        setSesion(s);
+      }}
+    />
   );
 }
 
-function PublicarActividad({ codigo, onPublicada }: { codigo: string; onPublicada: () => void }) {
-  const [clave, setClave] = useState(almacen.leer('vc.clave') ?? '');
-  const [titulo, setTitulo] = useState('');
-  const [descripcion, setDescripcion] = useState('');
-  const [lugar, setLugar] = useState('');
-  const [dias, setDias] = useState('3');
-  const [estado, setEstado] = useState<{ ok: boolean; texto: string } | null>(null);
+/** Cuentas de prueba (instituciones ficticias). También están en el README. */
+const CUENTAS_DEMO = [
+  { institucion: '[Demo] Colegio Los Llanos', usuario: 'bienestar@colegio-demo.test', clave: 'colegio-demo' },
+  { institucion: '[Demo] Universidad del Meta', usuario: 'bienestar@universidad-demo.test', clave: 'universidad-demo' },
+];
+
+function Login({ onEntrar }: { onEntrar: (s: SesionInstitucion) => void }) {
+  const [usuario, setUsuario] = useState('');
+  const [clave, setClave] = useState('');
+  const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
-  async function publicar() {
+  async function entrar() {
     setEnviando(true);
-    setEstado(null);
+    setError(null);
     try {
-      const fecha = new Date();
-      fecha.setDate(fecha.getDate() + Math.max(0, Number(dias) || 0));
-      fecha.setHours(15, 0, 0, 0);
-      await api.admin.publicarActividad(clave, codigo, { titulo, descripcion, lugar, fecha: fecha.toISOString() });
-      almacen.guardar('vc.clave', clave);
-      setTitulo('');
-      setDescripcion('');
-      setLugar('');
-      setEstado({ ok: true, texto: 'Actividad publicada.' });
-      onPublicada();
+      onEntrar(await api.inst.login(usuario.trim(), clave));
     } catch (e) {
-      setEstado({ ok: false, texto: e instanceof Error ? e.message : 'No se pudo publicar.' });
+      setError(e instanceof Error ? e.message : 'No se pudo entrar.');
     } finally {
       setEnviando(false);
     }
   }
 
   return (
-    <Tarjeta style={{ flex: 1 }}>
-      <Text style={T.subtitulo}>Publicar una actividad</Text>
-      <Campo etiqueta="Título" value={titulo} onChangeText={setTitulo} />
-      <Campo etiqueta="Descripción" value={descripcion} onChangeText={setDescripcion} />
-      <View style={styles.dosCampos}>
-        <View style={{ flex: 2, minWidth: 160 }}>
-          <Campo etiqueta="Lugar" value={lugar} onChangeText={setLugar} />
-        </View>
-        <View style={{ flex: 1, minWidth: 100 }}>
-          <Campo etiqueta="En cuántos días" value={dias} onChangeText={setDias} keyboardType="number-pad" />
+    <Pantalla ancho={560}>
+      <Encabezado titulo="Acceso para instituciones" subtitulo="Cada persona del equipo de bienestar entra con su usuario institucional." />
+      <Ajo
+        momento="colegio"
+        tam="s"
+        mensaje="Activa herramientas, registra tus líneas de bienestar y comparte tu QR. Tus estudiantes no necesitan cuenta."
+      />
+      <Tarjeta>
+        <Campo
+          etiqueta="Usuario (correo institucional)"
+          value={usuario}
+          onChangeText={setUsuario}
+          autoCapitalize="none"
+          keyboardType="email-address"
+          autoComplete="username"
+          placeholder="bienestar@tuinstitucion.edu.co"
+        />
+        <Campo etiqueta="Clave" value={clave} onChangeText={setClave} secureTextEntry autoComplete="current-password" onSubmitEditing={entrar} />
+        {error && <Aviso tono="error" texto={error} />}
+        <Boton texto="Entrar" onPress={entrar} cargando={enviando} deshabilitado={!usuario.trim() || !clave} />
+      </Tarjeta>
+      <Tarjeta>
+        <Text style={styles.titulo}>Cuentas de prueba</Text>
+        <Text style={T.nota}>Instituciones ficticias para la demostración. Cada una tiene su propio administrador.</Text>
+        {CUENTAS_DEMO.map((c) => (
+          <View key={c.usuario} style={styles.cuentaDemo}>
+            <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
+              <Text style={T.cuerpoFuerte}>{c.institucion}</Text>
+              <Text style={T.nota}>
+                {c.usuario} · clave «{c.clave}»
+              </Text>
+            </View>
+            <Boton
+              texto="Usar"
+              variante="secundario"
+              pequeno
+              onPress={() => {
+                setUsuario(c.usuario);
+                setClave(c.clave);
+              }}
+            />
+          </View>
+        ))}
+      </Tarjeta>
+      <Desplegable titulo="¿Tu institución aún no tiene cuenta?">
+        <Text style={T.nota}>
+          El equipo de VibeCheck registra la institución y crea el usuario del responsable de bienestar. La clave se entrega una
+          sola vez.
+        </Text>
+      </Desplegable>
+    </Pantalla>
+  );
+}
+
+function Panel({ sesion, onCerrar }: { sesion: SesionInstitucion; onCerrar: () => void }) {
+  const router = useRouter();
+  const espacio = useEspacio();
+  const amplio = useEsAncho(900);
+  const [datos, setDatos] = useState<Institucion | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [sugerir, setSugerir] = useState(false);
+
+  const cargar = useCallback(async () => {
+    try {
+      setDatos(await api.inst.panel(sesion.token));
+      setError(null);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) onCerrar();
+      else setError(e instanceof Error ? e.message : 'No se pudo cargar el panel.');
+    }
+  }, [sesion.token, onCerrar]);
+
+  useEffect(() => {
+    const t = setTimeout(cargar, 0);
+    return () => clearTimeout(t);
+  }, [cargar]);
+
+  // Tras cada cambio se recarga el panel y, si este dispositivo está en ese espacio, también la vista del estudiante.
+  const actualizado = useCallback(async () => {
+    await cargar();
+    if (espacio.codigo === sesion.codigo) espacio.recargar();
+  }, [cargar, espacio, sesion.codigo]);
+
+  if (!datos) {
+    return <Pantalla ancho={960}>{error ? <Aviso tono="error" texto={error} /> : <Cargando texto="Cargando tu panel…" />}</Pantalla>;
+  }
+
+  const appUrl = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'http://localhost:8081';
+  const enlace = `${appUrl}/espacio?inst=${datos.codigo}`;
+
+  return (
+    <Pantalla ancho={1040}>
+      <Encabezado
+        titulo={datos.nombre}
+        subtitulo={`Sesión de ${sesion.administrador} · código ${datos.codigo}`}
+        accion={<Boton texto="Cerrar sesión" icono="log-out-outline" variante="secundario" pequeno onPress={onCerrar} />}
+      />
+
+      <View style={[styles.columnas, amplio && { flexDirection: 'row' }]}>
+        <Tarjeta style={[styles.qr, amplio && { width: 300 }]}>
+          <Text style={styles.titulo}>Tu QR</Text>
+          <Image source={{ uri: api.qrUrl(datos.codigo, appUrl) }} style={styles.qrImagen} contentFit="contain" accessibilityLabel={`Código QR de ${datos.nombre}`} />
+          <Text style={[T.nota, { textAlign: 'center' }]} selectable>
+            {enlace}
+          </Text>
+          <View style={styles.filaBotones}>
+            <Boton texto="Ver como estudiante" icono="eye-outline" pequeno onPress={() => router.push({ pathname: '/espacio', params: { inst: datos.codigo } })} />
+            <Boton texto="Descargar" icono="download-outline" variante="secundario" pequeno onPress={() => Linking.openURL(api.qrUrl(datos.codigo, appUrl))} />
+          </View>
+          <Text style={[T.nota, { textAlign: 'center' }]}>Se actualiza solo: lo que actives aquí aparece al escanearlo.</Text>
+        </Tarjeta>
+
+        <View style={{ flex: 1, alignSelf: 'stretch' }}>
+          <Modulos datos={datos} token={sesion.token} onCambio={actualizado} />
         </View>
       </View>
-      <Campo etiqueta="Clave institucional" value={clave} onChangeText={setClave} secureTextEntry />
-      {estado && <Aviso tono={estado.ok ? 'info' : 'error'} texto={estado.texto} />}
-      <Boton texto="Publicar" onPress={publicar} cargando={enviando} deshabilitado={!titulo || !lugar || !clave} />
+
+      <PlanDeBienestar datos={datos} token={sesion.token} onCambio={actualizado} />
+      <Lineas datos={datos} token={sesion.token} onCambio={actualizado} />
+      <Actividades datos={datos} token={sesion.token} onCambio={actualizado} />
+
+      <View style={styles.pie}>
+        <Text style={[T.secundario, { flex: 1, minWidth: 220 }]}>¿Necesitas otra herramienta para tu institución?</Text>
+        <Boton texto="Sugerir a los desarrolladores" icono="bulb-outline" variante="secundario" onPress={() => setSugerir(true)} />
+      </View>
+      <SugerenciaModal visible={sugerir} onCerrar={() => setSugerir(false)} institucionCodigo={datos.codigo} origen="institucion" />
+    </Pantalla>
+  );
+}
+
+function Modulos({ datos, token, onCambio }: { datos: Institucion; token: string; onCambio: () => void }) {
+  const [guardando, setGuardando] = useState<ModuloInstitucional | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function alternar(m: ModuloInstitucional) {
+    const activos = datos.modulos.includes(m) ? datos.modulos.filter((x) => x !== m) : [...datos.modulos, m];
+    setGuardando(m);
+    setError(null);
+    try {
+      await api.inst.modulos(token, activos);
+      onCambio();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo guardar.');
+    } finally {
+      setGuardando(null);
+    }
+  }
+
+  return (
+    <Tarjeta style={{ flex: 1 }}>
+      <Text style={styles.titulo}>Herramientas para tus estudiantes</Text>
+      <Text style={T.nota}>Actívalas con un toque. Ninguna pide datos ni evalúa a los estudiantes.</Text>
+      <View style={{ gap: E.s }}>
+        {ORDEN_MODULOS.map((m) => {
+          const activo = datos.modulos.includes(m);
+          const info = MODULOS[m];
+          return (
+            <Pressable
+              key={m}
+              onPress={() => alternar(m)}
+              disabled={guardando !== null}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: activo, busy: guardando === m }}
+              aria-checked={activo}
+              accessibilityLabel={`${info.titulo}: ${info.descripcion}`}
+              style={[styles.interruptorFila, activo && { backgroundColor: info.color }]}>
+              <Icono nombre={info.icono} tam={22} color={C.tinta} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={T.cuerpoFuerte}>{info.titulo}</Text>
+                <Text style={T.nota}>{info.descripcion}</Text>
+              </View>
+              <View style={[styles.interruptor, activo && styles.interruptorOn]}>
+                <View style={[styles.perilla, activo && styles.perillaOn]} />
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+      {error && <Aviso tono="error" texto={error} />}
     </Tarjeta>
   );
 }
 
+const TIPOS_EXCEL = [
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-excel',
+];
+
+/** Plan de bienestar desde Excel: plantilla → carga → vista previa con errores por fila → publicar. */
+function PlanDeBienestar({ datos, token, onCambio }: { datos: Institucion; token: string; onCambio: () => void }) {
+  const router = useRouter();
+  const [archivo, setArchivo] = useState<ArchivoElegido | null>(null);
+  const [previa, setPrevia] = useState<PrevisualizacionPlan | null>(null);
+  const [estado, setEstado] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [trabajando, setTrabajando] = useState(false);
+  const [confirmarBorrado, setConfirmarBorrado] = useState(false);
+
+  async function elegir() {
+    const r = await DocumentPicker.getDocumentAsync({ type: TIPOS_EXCEL, copyToCacheDirectory: true, multiple: false });
+    if (r.canceled || !r.assets?.length) return;
+    const a = r.assets[0];
+    const elegido: ArchivoElegido = { name: a.name, uri: a.uri, mimeType: a.mimeType, file: a.file };
+    setArchivo(elegido);
+    setPrevia(null);
+    setEstado(null);
+    setTrabajando(true);
+    try {
+      setPrevia(await api.inst.previsualizarPlan(token, elegido));
+    } catch (e) {
+      setEstado({ ok: false, texto: e instanceof Error ? e.message : 'No se pudo leer el archivo.' });
+    } finally {
+      setTrabajando(false);
+    }
+  }
+
+  async function publicar() {
+    if (!archivo) return;
+    setTrabajando(true);
+    try {
+      const n = await api.inst.publicarPlan(token, archivo);
+      setEstado({ ok: true, texto: `Plan publicado: ${n} actividades. Tus estudiantes ya lo ven.` });
+      setPrevia(null);
+      setArchivo(null);
+      onCambio();
+    } catch (e) {
+      setEstado({ ok: false, texto: e instanceof Error ? e.message : 'No se pudo publicar.' });
+    } finally {
+      setTrabajando(false);
+    }
+  }
+
+  async function borrar() {
+    setTrabajando(true);
+    try {
+      await api.inst.borrarPlan(token);
+      setEstado({ ok: true, texto: 'Se borró el plan de bienestar.' });
+      setConfirmarBorrado(false);
+      onCambio();
+    } finally {
+      setTrabajando(false);
+    }
+  }
+
+  return (
+    <Seccion titulo="Plan de bienestar">
+      <Text style={T.secundario}>
+        Tu oferta permanente (deportes, arte, salud…). Llénala en la plantilla de Excel y cárgala: verás una vista previa antes
+        de publicar. Publicar reemplaza el plan actual.
+      </Text>
+      <Tarjeta>
+        <View style={styles.planEstado}>
+          <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
+            <Text style={styles.titulo}>
+              {datos.actividadesPlan > 0 ? `Plan actual: ${datos.actividadesPlan} actividades` : 'Aún no has publicado un plan'}
+            </Text>
+            <Text style={T.nota}>Los estudiantes lo buscan desde «Mi institución» → «Plan de bienestar».</Text>
+          </View>
+          {datos.actividadesPlan > 0 && (
+            <Boton
+              texto="Ver como estudiante"
+              icono="eye-outline"
+              variante="secundario"
+              pequeno
+              onPress={() => router.push({ pathname: '/plan', params: { inst: datos.codigo } })}
+            />
+          )}
+        </View>
+
+        <View style={styles.pasos}>
+          <View style={styles.paso}>
+            <Text style={styles.pasoNumero}>1</Text>
+            <View style={{ flex: 1, gap: E.s }}>
+              <Text style={T.cuerpoFuerte}>Descarga la plantilla</Text>
+              <Text style={T.nota}>Trae instrucciones, ejemplos y una lista de categorías.</Text>
+              <Boton
+                texto="Descargar plantilla"
+                icono="download-outline"
+                variante="secundario"
+                pequeno
+                onPress={() => Linking.openURL(api.plantillaUrl())}
+                style={{ alignSelf: 'flex-start' }}
+              />
+            </View>
+          </View>
+          <View style={styles.paso}>
+            <Text style={styles.pasoNumero}>2</Text>
+            <View style={{ flex: 1, gap: E.s }}>
+              <Text style={T.cuerpoFuerte}>Carga tu Excel</Text>
+              <Text style={T.nota}>{archivo ? `Archivo: ${archivo.name}` : 'Formato .xlsx, hasta 300 actividades.'}</Text>
+              <Boton
+                texto={archivo ? 'Cargar otro archivo' : 'Cargar Excel'}
+                icono="cloud-upload-outline"
+                pequeno
+                onPress={elegir}
+                cargando={trabajando && !previa}
+                style={{ alignSelf: 'flex-start' }}
+              />
+            </View>
+          </View>
+        </View>
+
+        {estado && <Aviso tono={estado.ok ? 'info' : 'error'} texto={estado.texto} />}
+
+        {previa && (
+          <View style={{ gap: E.m }}>
+            <Aviso
+              tono={previa.conErrores > 0 ? 'alerta' : 'info'}
+              texto={
+                previa.conErrores > 0
+                  ? `${previa.validas} filas listas y ${previa.conErrores} con errores. Corrígelas en el Excel y vuelve a cargarlo; no se publica nada a medias.`
+                  : `${previa.validas} actividades listas para publicar.`
+              }
+            />
+            <View style={styles.tabla}>
+              {previa.filas.map((f, i) => (
+                <View key={f.fila} style={[styles.filaPrevia, i > 0 && styles.filaBorde, f.errores.length > 0 && styles.filaError]}>
+                  <Text style={styles.numeroFila}>Fila {f.fila}</Text>
+                  <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
+                    <Text style={T.cuerpoFuerte}>{f.actividad || '(sin nombre)'}</Text>
+                    {f.errores.length === 0 ? (
+                      <Text style={T.nota}>{[f.categoria, f.horarioTexto, f.lugar].filter(Boolean).join(' · ')}</Text>
+                    ) : (
+                      f.errores.map((e) => (
+                        <Text key={e} style={[T.nota, { color: C.peligro }]}>
+                          • {e}
+                        </Text>
+                      ))
+                    )}
+                  </View>
+                  <Icono
+                    nombre={f.errores.length > 0 ? 'alert-circle' : 'checkmark-circle'}
+                    tam={20}
+                    color={f.errores.length > 0 ? C.peligro : C.exito}
+                  />
+                </View>
+              ))}
+            </View>
+            <View style={styles.filaBotonesIzq}>
+              <Boton
+                texto="Publicar plan"
+                icono="checkmark"
+                onPress={publicar}
+                cargando={trabajando}
+                deshabilitado={previa.conErrores > 0 || previa.validas === 0}
+              />
+              <Boton
+                texto="Cancelar"
+                variante="fantasma"
+                onPress={() => {
+                  setPrevia(null);
+                  setArchivo(null);
+                }}
+              />
+            </View>
+          </View>
+        )}
+
+        {datos.actividadesPlan > 0 && !previa && (
+          <View style={styles.filaBotonesIzq}>
+            {confirmarBorrado ? (
+              <>
+                <Text style={[T.nota, { color: C.peligro }]}>¿Borrar todo el plan publicado?</Text>
+                <Boton texto="Sí, borrar" variante="peligro" pequeno onPress={borrar} cargando={trabajando} />
+                <Boton texto="No" variante="fantasma" pequeno onPress={() => setConfirmarBorrado(false)} />
+              </>
+            ) : (
+              <Boton texto="Borrar plan" icono="trash-outline" variante="fantasma" pequeno onPress={() => setConfirmarBorrado(true)} />
+            )}
+          </View>
+        )}
+      </Tarjeta>
+    </Seccion>
+  );
+}
+
+function Lineas({ datos, token, onCambio }: { datos: Institucion; token: string; onCambio: () => void }) {
+  const [nombre, setNombre] = useState('');
+  const [telefono, setTelefono] = useState('');
+  const [whatsApp, setWhatsApp] = useState('');
+  const [horario, setHorario] = useState(HORARIOS[0]);
+  const [descripcion, setDescripcion] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+
+  async function crear() {
+    setEnviando(true);
+    setError(null);
+    try {
+      await api.inst.crearLinea(token, { nombre, telefono, whatsApp, horario, descripcion });
+      setNombre('');
+      setTelefono('');
+      setWhatsApp('');
+      setDescripcion('');
+      onCambio();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo guardar la línea.');
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <Seccion titulo="Líneas de bienestar">
+      <Text style={T.secundario}>
+        Se publican en tu espacio con tu institución como fuente y la fecha de hoy. Reconfírmalas al menos cada 90 días o se ocultan
+        automáticamente.
+      </Text>
+      {datos.servicios.length > 0 && (
+        <View style={styles.tabla}>
+          {datos.servicios.map((s, i) => (
+            <View key={s.id} style={[styles.fila, i > 0 && styles.filaBorde]}>
+              <View style={{ flex: 2, minWidth: 200, gap: 2 }}>
+                <Text style={T.cuerpoFuerte}>{s.nombre}</Text>
+                <Text style={T.nota}>
+                  {[s.telefono && formatearTelefono(s.telefono), s.whatsApp && 'WhatsApp', s.horario].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
+              <View style={{ flex: 1, minWidth: 160 }}>
+                <EstadoVigenciaVista s={s} />
+              </View>
+              <View style={styles.filaBotones}>
+                <Boton texto="Reconfirmar" icono="checkmark" variante="secundario" pequeno onPress={() => api.inst.reconfirmarLinea(token, s.id).then(onCambio)} />
+                <Boton texto="Quitar" icono="trash-outline" variante="fantasma" pequeno onPress={() => api.inst.eliminarLinea(token, s.id).then(onCambio)} />
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
+      <Tarjeta>
+        <Text style={styles.titulo}>Agregar una línea</Text>
+        <View style={styles.campos}>
+          <View style={styles.campo}>
+            <Campo etiqueta="Nombre" value={nombre} onChangeText={setNombre} placeholder="Ej.: Bienestar Universitario" />
+          </View>
+          <View style={styles.campo}>
+            <Campo etiqueta="Teléfono" value={telefono} onChangeText={setTelefono} keyboardType="phone-pad" placeholder="Ej.: 608 661 0000" />
+          </View>
+          <View style={styles.campo}>
+            <Campo etiqueta="WhatsApp (opcional)" value={whatsApp} onChangeText={setWhatsApp} keyboardType="phone-pad" placeholder="Celular de 10 dígitos" />
+          </View>
+        </View>
+        <View style={{ gap: E.s }}>
+          <Text style={[T.notaFuerte, { color: C.texto }]}>Horario</Text>
+          <View style={styles.chips}>
+            {HORARIOS.map((h) => (
+              <Chip key={h} texto={h} activo={horario === h} onPress={() => setHorario(h)} />
+            ))}
+          </View>
+        </View>
+        <Campo etiqueta="Descripción (opcional)" value={descripcion} onChangeText={setDescripcion} placeholder="Qué orientación ofrece" />
+        <Text style={T.nota}>Usa solo canales institucionales, nunca números personales del equipo.</Text>
+        {error && <Aviso tono="error" texto={error} />}
+        <Boton texto="Publicar línea" icono="add" onPress={crear} cargando={enviando} deshabilitado={!nombre.trim()} style={{ alignSelf: 'flex-start' }} />
+      </Tarjeta>
+    </Seccion>
+  );
+}
+
+function Actividades({ datos, token, onCambio }: { datos: Institucion; token: string; onCambio: () => void }) {
+  const [titulo, setTitulo] = useState('');
+  const [lugar, setLugar] = useState('');
+  const [descripcion, setDescripcion] = useState('');
+  const [dias, setDias] = useState(1);
+  const [error, setError] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+
+  async function crear() {
+    setEnviando(true);
+    setError(null);
+    try {
+      const fecha = new Date();
+      fecha.setDate(fecha.getDate() + dias);
+      fecha.setHours(15, 0, 0, 0);
+      await api.inst.crearActividad(token, { titulo, descripcion, lugar, fecha: fecha.toISOString() });
+      setTitulo('');
+      setLugar('');
+      setDescripcion('');
+      onCambio();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo publicar.');
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <Seccion titulo="Actividades de bienestar">
+      {datos.actividades.length > 0 && (
+        <View style={styles.tabla}>
+          {datos.actividades.map((a, i) => (
+            <View key={a.id} style={[styles.fila, i > 0 && styles.filaBorde]}>
+              <View style={{ flex: 1, minWidth: 220, gap: 2 }}>
+                <Text style={T.cuerpoFuerte}>{a.titulo}</Text>
+                <Text style={T.nota}>
+                  {new Date(a.fecha).toLocaleString('es-CO', { weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} ·{' '}
+                  {a.lugar}
+                </Text>
+              </View>
+              {a.esDemo && <Etiqueta texto="Ficticia" />}
+              <Boton texto="Quitar" icono="trash-outline" variante="fantasma" pequeno onPress={() => api.inst.eliminarActividad(token, a.id).then(onCambio)} />
+            </View>
+          ))}
+        </View>
+      )}
+      <Tarjeta>
+        <Text style={styles.titulo}>Publicar una actividad</Text>
+        <View style={styles.campos}>
+          <View style={styles.campo}>
+            <Campo etiqueta="Título" value={titulo} onChangeText={setTitulo} placeholder="Ej.: Taller de manejo del tiempo" />
+          </View>
+          <View style={styles.campo}>
+            <Campo etiqueta="Lugar" value={lugar} onChangeText={setLugar} placeholder="Ej.: Auditorio principal" />
+          </View>
+        </View>
+        <Campo etiqueta="Descripción (opcional)" value={descripcion} onChangeText={setDescripcion} />
+        <View style={{ gap: E.s }}>
+          <Text style={[T.notaFuerte, { color: C.texto }]}>Cuándo (3:00 p. m.)</Text>
+          <View style={styles.chips}>
+            {DIAS.map((d) => (
+              <Chip key={d.dias} texto={d.texto} activo={dias === d.dias} onPress={() => setDias(d.dias)} />
+            ))}
+          </View>
+        </View>
+        {error && <Aviso tono="error" texto={error} />}
+        <Boton texto="Publicar actividad" icono="add" onPress={crear} cargando={enviando} deshabilitado={!titulo.trim() || !lugar.trim()} style={{ alignSelf: 'flex-start' }} />
+      </Tarjeta>
+    </Seccion>
+  );
+}
+
 const styles = StyleSheet.create({
-  busqueda: { flexDirection: 'row', gap: E.s },
-  enlaceTexto: { color: C.violeta, fontFamily: F.textoMedio },
-  filaTitulo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: E.s },
-  actividad: { flexDirection: 'row', gap: E.l, padding: E.l, alignItems: 'flex-start' },
-  fecha: {
-    width: 52,
-    paddingVertical: E.s,
-    borderRadius: R.m,
-    backgroundColor: C.violetaSuave,
+  titulo: { fontSize: 17, lineHeight: 22, fontFamily: F.titulo, color: C.tinta },
+  cuentaDemo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: E.m, paddingTop: E.s, borderTopWidth: 2, borderTopColor: C.separador },
+  columnas: { gap: E.xl, alignItems: 'stretch' },
+  qr: { alignItems: 'center' },
+  qrImagen: { width: 200, height: 200 },
+  filaBotones: { flexDirection: 'row', flexWrap: 'wrap', gap: E.s, justifyContent: 'center' },
+  interruptorFila: {
+    ...neo(C.superficie, N.sombraS, R.m),
+    borderWidth: N.bordeS,
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: E.m,
+    padding: E.m,
   },
-  fechaDia: { fontSize: 16, fontFamily: F.titulo, color: C.indigo, lineHeight: 20 },
-  fechaMes: { fontSize: 12, fontFamily: F.textoMedio, color: C.violeta, textTransform: 'uppercase' },
-  columnas: { gap: E.l, alignItems: 'stretch' },
-  qrTarjeta: { alignItems: 'center', justifyContent: 'center' },
-  qr: { width: 200, height: 200 },
-  dosCampos: { flexDirection: 'row', flexWrap: 'wrap', gap: E.m },
+  interruptor: {
+    width: 48,
+    height: 28,
+    borderRadius: R.pill,
+    borderWidth: N.bordeS,
+    borderColor: C.tinta,
+    backgroundColor: C.neutroSuave,
+    padding: 2,
+  },
+  interruptorOn: { backgroundColor: C.violeta },
+  perilla: { width: 20, height: 20, borderRadius: 10, backgroundColor: C.superficie, borderWidth: N.bordeS, borderColor: C.tinta },
+  perillaOn: { transform: [{ translateX: 20 }] },
+  tabla: { ...neo(), overflow: 'hidden' },
+  fila: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: E.m, padding: E.l },
+  filaBorde: { borderTopWidth: 2, borderTopColor: C.separador },
+  campos: { flexDirection: 'row', flexWrap: 'wrap', gap: E.m },
+  campo: { flexGrow: 1, flexBasis: 220 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: E.s },
+  pie: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: E.m },
+  planEstado: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: E.m },
+  pasos: { flexDirection: 'row', flexWrap: 'wrap', gap: E.l },
+  paso: { flexDirection: 'row', gap: E.m, flexGrow: 1, flexBasis: 260 },
+  pasoNumero: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: N.bordeS,
+    borderColor: C.tinta,
+    backgroundColor: C.amarillo,
+    textAlign: 'center',
+    lineHeight: 26,
+    fontFamily: F.titulo,
+    fontSize: 15,
+    color: C.tinta,
+    overflow: 'hidden',
+  },
+  filaPrevia: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: E.m, padding: E.m },
+  filaError: { backgroundColor: C.peligroSuave },
+  numeroFila: { ...T.notaFuerte, color: C.texto, width: 56, paddingTop: 2 },
+  filaBotonesIzq: { flexDirection: 'row', flexWrap: 'wrap', gap: E.s, alignItems: 'center' },
 });

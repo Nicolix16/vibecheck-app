@@ -105,12 +105,57 @@ export type Actividad = {
   esDemo: boolean;
 };
 
+export type ModuloInstitucional = 'Respiracion' | 'Pomodoro' | 'Pendientes' | 'CuidarAjo';
+
 export type Institucion = {
   codigo: string;
   nombre: string;
   tipo: string;
   esDemo: boolean;
   actividades: Actividad[];
+  modulos: ModuloInstitucional[];
+  servicios: Servicio[];
+  actividadesPlan: number;
+};
+
+/** Actividad permanente del plan de bienestar de una institución. */
+export type Oferta = {
+  id: number;
+  nombre: string;
+  categoria: string;
+  horario: string;
+  horarioTexto: string;
+  lugar: string;
+  descripcion: string | null;
+  inscripcion: string | null;
+  cupos: number | null;
+  hayHoy: boolean;
+  enCurso: boolean;
+};
+
+export type FilaPrevia = {
+  fila: number;
+  actividad: string | null;
+  categoria: string | null;
+  horarioTexto: string | null;
+  lugar: string | null;
+  errores: string[];
+};
+export type PrevisualizacionPlan = { filas: FilaPrevia[]; validas: number; conErrores: number };
+
+/** Archivo elegido con expo-document-picker (en web trae el File; en el celular, su uri). */
+export type ArchivoElegido = { name: string; uri: string; mimeType?: string | null; file?: File };
+
+export type SesionInstitucion = { token: string; codigo: string; nombre: string; administrador: string };
+export type InstitucionCreada = { codigo: string; nombre: string; usuario: string; clave: string };
+export type Sugerencia = { id: number; texto: string; institucionCodigo: string | null; origen: string; creadoEn: string };
+export type NuevaLinea = {
+  nombre: string;
+  descripcion?: string;
+  telefono?: string;
+  whatsApp?: string;
+  direccion?: string;
+  horario: string;
 };
 
 export type Metricas = {
@@ -135,9 +180,21 @@ export class ApiError extends Error {
   }
 }
 
-async function pedir<T>(ruta: string, init?: RequestInit & { claveAdmin?: string }): Promise<T> {
+/**
+ * Espacio institucional activo (lo abre el QR de cada colegio o universidad).
+ * Cuando hay uno, el directorio, la ruta y el asistente incluyen también sus líneas propias.
+ */
+let espacioActivo: string | null = null;
+export function fijarEspacioApi(codigo: string | null) {
+  espacioActivo = codigo;
+}
+const conEspacio = (ruta: string) =>
+  espacioActivo ? `${ruta}${ruta.includes('?') ? '&' : '?'}inst=${encodeURIComponent(espacioActivo)}` : ruta;
+
+async function pedir<T>(ruta: string, init?: RequestInit & { claveAdmin?: string; tokenInst?: string }): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (init?.claveAdmin) headers['X-Admin-Key'] = init.claveAdmin;
+  if (init?.tokenInst) headers['X-Inst-Token'] = init.tokenInst;
 
   const resp = await fetch(`${API_URL}${ruta}`, { ...init, headers });
   if (!resp.ok) {
@@ -149,23 +206,49 @@ async function pedir<T>(ruta: string, init?: RequestInit & { claveAdmin?: string
     } catch {
       // cuerpo vacío o texto plano
     }
-    if (resp.status === 401) mensaje = 'Clave de verificador incorrecta.';
+    if (resp.status === 401)
+      mensaje = init?.tokenInst !== undefined
+        ? 'Tu sesión terminó. Vuelve a entrar.'
+        : init?.claveAdmin !== undefined
+          ? 'Clave de verificador incorrecta.'
+          : 'Usuario o clave incorrectos.';
     throw new ApiError(String(mensaje), resp.status);
   }
   if (resp.status === 204) return undefined as T;
   return resp.json() as Promise<T>;
 }
 
-const CACHE_DIRECTORIO = 'vc.directorio.v1';
+/** Sube un Excel como multipart. Devuelve el cuerpo JSON también en errores 400/422 para mostrar el detalle. */
+async function subir<T>(ruta: string, token: string, archivo: ArchivoElegido): Promise<{ ok: boolean; status: number; cuerpo: T | string | null }> {
+  const form = new FormData();
+  if (archivo.file) form.append('archivo', archivo.file, archivo.name);
+  else
+    form.append('archivo', {
+      uri: archivo.uri,
+      name: archivo.name,
+      type: archivo.mimeType ?? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    } as unknown as Blob);
+  const resp = await fetch(`${API_URL}${ruta}`, { method: 'POST', headers: { 'X-Inst-Token': token }, body: form });
+  let cuerpo: T | string | null = null;
+  try {
+    cuerpo = await resp.json();
+  } catch {
+    cuerpo = null;
+  }
+  if (resp.status === 401) throw new ApiError('Tu sesión terminó. Vuelve a entrar.', 401);
+  return { ok: resp.ok, status: resp.status, cuerpo };
+}
+
+const cacheDirectorio = () => `vc.directorio.v2.${espacioActivo ?? 'general'}`;
 
 /** Directorio con respaldo sin conexión: si la API no responde, usa la última copia guardada. */
 export async function obtenerServicios(): Promise<{ servicios: Servicio[]; guardadoEn: string | null }> {
   try {
-    const servicios = await pedir<Servicio[]>('/api/servicios');
-    almacen.guardar(CACHE_DIRECTORIO, JSON.stringify({ servicios, guardadoEn: new Date().toISOString() }));
+    const servicios = await pedir<Servicio[]>(conEspacio('/api/servicios'));
+    almacen.guardar(cacheDirectorio(), JSON.stringify({ servicios, guardadoEn: new Date().toISOString() }));
     return { servicios, guardadoEn: null };
   } catch (e) {
-    const copia = almacen.leer(CACHE_DIRECTORIO);
+    const copia = almacen.leer(cacheDirectorio());
     if (copia) {
       const datos = JSON.parse(copia) as { servicios: Servicio[]; guardadoEn: string };
       return datos;
@@ -177,12 +260,12 @@ export async function obtenerServicios(): Promise<{ servicios: Servicio[]; guard
 export const api = {
   siempreDisponibles: () => pedir<Servicio[]>('/api/siempre-disponibles'),
   ruta: (para: ParaQuien, necesidad: Necesidad, canal: Canal) =>
-    pedir<RutaResultado>('/api/ruta', {
+    pedir<RutaResultado>(conEspacio('/api/ruta'), {
       method: 'POST',
       body: JSON.stringify({ para, necesidad, canal }),
     }),
   asistente: (mensaje: string) =>
-    pedir<RespuestaAsistente>('/api/asistente', { method: 'POST', body: JSON.stringify({ mensaje }) }),
+    pedir<RespuestaAsistente>(conEspacio('/api/asistente'), { method: 'POST', body: JSON.stringify({ mensaje }) }),
   reportar: (servicioId: number, tipo: TipoReporte, comentario?: string) =>
     pedir<Reporte>('/api/reportes', {
       method: 'POST',
@@ -195,6 +278,10 @@ export const api = {
       keepalive: true,
     }).catch(() => undefined), // las métricas nunca deben bloquear a la persona
   institucion: (codigo: string) => pedir<Institucion>(`/api/instituciones/${encodeURIComponent(codigo)}`),
+  plan: (codigo: string) => pedir<Oferta[]>(`/api/instituciones/${encodeURIComponent(codigo)}/plan`),
+  plantillaUrl: () => `${API_URL}/api/plan/plantilla`,
+  sugerir: (texto: string, institucionCodigo: string | null, origen: 'estudiante' | 'institucion') =>
+    pedir<void>('/api/sugerencias', { method: 'POST', body: JSON.stringify({ texto, institucionCodigo, origen }) }),
   qrUrl: (codigo: string, appUrl: string) =>
     `${API_URL}/api/instituciones/${encodeURIComponent(codigo)}/qr?appUrl=${encodeURIComponent(appUrl)}`,
 
@@ -236,5 +323,52 @@ export const api = {
         claveAdmin: clave,
         body: JSON.stringify(a),
       }),
+    registrarInstitucion: (clave: string, nombre: string, tipo: string, adminNombre: string, adminUsuario: string) =>
+      pedir<InstitucionCreada>('/api/admin/instituciones', {
+        method: 'POST',
+        claveAdmin: clave,
+        body: JSON.stringify({ nombre, tipo, adminNombre, adminUsuario }),
+      }),
+    sugerencias: (clave: string) => pedir<Sugerencia[]>('/api/admin/sugerencias', { claveAdmin: clave }),
+  },
+
+  /** Administrador de bienestar de una institución (sesión con token). */
+  inst: {
+    login: (usuario: string, clave: string) =>
+      pedir<SesionInstitucion>('/api/inst/login', { method: 'POST', body: JSON.stringify({ usuario, clave }) }),
+    panel: (token: string) => pedir<Institucion>('/api/inst/panel', { tokenInst: token }),
+    modulos: (token: string, modulos: ModuloInstitucional[]) =>
+      pedir<ModuloInstitucional[]>('/api/inst/modulos', { method: 'PUT', tokenInst: token, body: JSON.stringify({ modulos }) }),
+    crearLinea: (token: string, l: NuevaLinea) =>
+      pedir<Servicio>('/api/inst/servicios', {
+        method: 'POST',
+        tokenInst: token,
+        body: JSON.stringify({
+          nombre: l.nombre,
+          descripcion: l.descripcion || null,
+          telefono: l.telefono || null,
+          whatsApp: l.whatsApp || null,
+          direccion: l.direccion || null,
+          horario: l.horario,
+        }),
+      }),
+    reconfirmarLinea: (token: string, id: number) =>
+      pedir<void>(`/api/inst/servicios/${id}/reconfirmar`, { method: 'POST', tokenInst: token }),
+    eliminarLinea: (token: string, id: number) => pedir<void>(`/api/inst/servicios/${id}`, { method: 'DELETE', tokenInst: token }),
+    crearActividad: (token: string, a: { titulo: string; descripcion: string; fecha: string; lugar: string }) =>
+      pedir<Actividad>('/api/inst/actividades', { method: 'POST', tokenInst: token, body: JSON.stringify(a) }),
+    previsualizarPlan: async (token: string, archivo: ArchivoElegido): Promise<PrevisualizacionPlan> => {
+      const r = await subir<PrevisualizacionPlan>('/api/inst/plan/previsualizar', token, archivo);
+      if (!r.ok) throw new ApiError(typeof r.cuerpo === 'string' ? r.cuerpo : 'No se pudo leer el archivo.', r.status);
+      return r.cuerpo as PrevisualizacionPlan;
+    },
+    publicarPlan: async (token: string, archivo: ArchivoElegido): Promise<number> => {
+      const r = await subir<{ actividades: number }>('/api/inst/plan', token, archivo);
+      if (!r.ok) throw new ApiError(typeof r.cuerpo === 'string' ? r.cuerpo : 'El archivo tiene errores; revisa la vista previa.', r.status);
+      return (r.cuerpo as { actividades: number }).actividades;
+    },
+    borrarPlan: (token: string) => pedir<void>('/api/inst/plan', { method: 'DELETE', tokenInst: token }),
+    eliminarActividad: (token: string, id: number) =>
+      pedir<void>(`/api/inst/actividades/${id}`, { method: 'DELETE', tokenInst: token }),
   },
 };

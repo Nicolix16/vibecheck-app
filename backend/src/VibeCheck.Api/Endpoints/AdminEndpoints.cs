@@ -48,6 +48,8 @@ public static class AdminEndpoints
                 return await next(ctx);
             });
 
+        admin.MapRegistroInstituciones();
+
         admin.MapGet("/reportes", async (AppDb db, EstadoReporte? estado) =>
             await db.Reportes
                 .Where(r => estado == null || r.Estado == estado)
@@ -71,7 +73,7 @@ public static class AdminEndpoints
 
         // Servicios que necesitan atención: vencidos, sin verificar, por vencer o con reportes.
         admin.MapGet("/servicios/pendientes", async (AppDb db, TimeProvider reloj) =>
-            (await PublicEndpoints.ServiciosVista(db, reloj))
+            (await PublicEndpoints.ServiciosVista(db, reloj, todas: true))
                 .Where(s => s.EstadoVigencia != EstadoVigencia.Vigente || s.ReportesPendientes > 0)
                 .OrderByDescending(s => s.ReportesPendientes)
                 .ThenByDescending(s => s.EstadoVigencia)
@@ -110,7 +112,7 @@ public static class AdminEndpoints
             }
             await db.SaveChangesAsync();
             await hub.Clients.All.SendAsync(VerificadorHub.ServicioActualizado, id);
-            return Results.Ok((await PublicEndpoints.ServiciosVista(db, reloj)).First(s => s.Id == id));
+            return Results.Ok((await PublicEndpoints.ServiciosVista(db, reloj, todas: true)).First(s => s.Id == id));
         });
 
         admin.MapGet("/metricas", async (AppDb db, TimeProvider reloj, int? dias) =>

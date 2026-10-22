@@ -153,8 +153,22 @@ public static class Semilla
                 EsDemo = true,
             });
 
-        var colegio = new Institucion { Codigo = "COL-DEMO-01", Nombre = "[Demo] Colegio Los Llanos", Tipo = "Colegio" };
-        var universidad = new Institucion { Codigo = "UNI-DEMO-01", Nombre = "[Demo] Universidad del Meta", Tipo = "Universidad" };
+        // Instituciones ficticias, cada una con su propio administrador (credenciales SOLO de demostración, en README).
+        var colegio = new Institucion
+        {
+            Codigo = "COL-DEMO-01",
+            Nombre = "[Demo] Colegio Los Llanos",
+            Tipo = "Colegio",
+            Modulos = "Respiracion,Pendientes,CuidarAjo",
+        };
+        var universidad = new Institucion
+        {
+            Codigo = "UNI-DEMO-01",
+            Nombre = "[Demo] Universidad del Meta",
+            Tipo = "Universidad",
+            Modulos = "Respiracion,Pomodoro,Pendientes",
+        };
+
         var manana = hoy.AddDays(1).ToDateTime(new TimeOnly(15, 0));
         colegio.Actividades.Add(new Actividad
         {
@@ -171,7 +185,64 @@ public static class Semilla
             Lugar = "Plazoleta central (ficticia)",
         });
         db.Instituciones.AddRange(colegio, universidad);
+        db.SaveChanges();
 
+        db.Administradores.AddRange(
+            Endpoints.InstitucionEndpoints.CrearAdmin(colegio.Id, "bienestar@colegio-demo.test", "Coordinación de Bienestar (demo)", "colegio-demo"),
+            Endpoints.InstitucionEndpoints.CrearAdmin(universidad.Id, "bienestar@universidad-demo.test", "Oficina de Bienestar (demo)", "universidad-demo"));
+
+        // Planes de bienestar ficticios: cada institución ofrece cosas distintas.
+        void Plan(Institucion inst, params (string Nombre, string Categoria, string Horario, string Lugar, string? Inscripcion)[] ofertas)
+        {
+            var orden = 0;
+            foreach (var o in ofertas)
+                db.Ofertas.Add(new OfertaBienestar
+                {
+                    InstitucionId = inst.Id,
+                    Nombre = o.Nombre,
+                    Categoria = o.Categoria,
+                    Horario = o.Horario,
+                    Lugar = o.Lugar,
+                    Inscripcion = o.Inscripcion,
+                    Orden = orden++,
+                });
+        }
+        Plan(colegio,
+            ("Natación", "Deportes", "L,X 14:00-15:30", "Piscina (ficticia)", "Con el profesor de educación física"),
+            ("Taekwondo", "Deportes", "M,J 15:00-16:30", "Gimnasio cubierto (ficticio)", null),
+            ("Danza folclórica llanera", "Arte y cultura", "V 14:00-16:00", "Salón de danzas (ficticio)", null),
+            ("Pintura y dibujo", "Arte y cultura", "X 15:00-17:00", "Aula de artes (ficticia)", null),
+            ("Banda marcial", "Arte y cultura", "S 08:00-11:00", "Patio central (ficticio)", "Audición previa"),
+            ("Ajedrez", "Recreación", "M,J 12:30-13:30", "Biblioteca (ficticia)", null));
+        Plan(universidad,
+            ("Fútbol", "Deportes", "M,J 16:00-18:00", "Cancha principal (ficticia)", "Inscripción en Bienestar"),
+            ("Voleibol", "Deportes", "L,X 17:00-19:00", "Coliseo (ficticio)", null),
+            ("Gimnasio", "Deportes", "L,M,X,J,V 06:00-20:00", "Gimnasio universitario (ficticio)", "Presenta el carné"),
+            ("Yoga", "Salud y bienestar", "L,X 07:00-08:00", "Salón de espejos (ficticio)", null),
+            ("Coro universitario", "Arte y cultura", "V 14:00-16:00", "Auditorio (ficticio)", "Audición el primer viernes del mes"),
+            ("Teatro", "Arte y cultura", "M,J 18:00-20:00", "Teatro al aire libre (ficticio)", null),
+            ("Tutorías de cálculo", "Acompañamiento académico", "L,M,X,J 10:00-12:00", "Bloque B, sala 3 (ficticia)", null),
+            ("Club de lectura", "Recreación", "X 12:00-13:00", "Biblioteca (ficticia)", null));
+        db.SaveChanges();
+
+        // Línea propia de la universidad ficticia: solo aparece en su espacio (QR).
+        db.Servicios.Add(new Servicio
+        {
+            Nombre = "[Demo] Bienestar – Universidad del Meta",
+            Entidad = universidad.Nombre,
+            Descripcion = "Línea ficticia de bienestar institucional, registrada por su administrador.",
+            Categoria = CategoriaServicio.BienestarInstitucional,
+            Telefono = "6080000004",
+            WhatsApp = "570000000004",
+            Horario = "L-V 07:00-19:00",
+            Necesidades = "Orientacion,Informacion,Actividades",
+            Publicos = "ParaMi,UnAmigo,Docente",
+            FuenteNombre = $"Registro institucional – {universidad.Nombre}",
+            FechaVerificacion = hoy.AddDays(-3),
+            VerificadoPor = $"Bienestar · {universidad.Nombre}",
+            EsDemo = true,
+            InstitucionId = universidad.Id,
+        });
         db.SaveChanges();
     }
 }

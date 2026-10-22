@@ -10,6 +10,7 @@ import * as SplashScreen from 'expo-splash-screen';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppShell from '@/components/app-shell';
+import { EspacioProvider } from '@/context/espacio';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -28,7 +29,9 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={DefaultTheme}>
       <AnimatedSplashOverlay />
-      <AppShell />
+      <EspacioProvider>
+        <AppShell />
+      </EspacioProvider>
     </ThemeProvider>
   );
 }

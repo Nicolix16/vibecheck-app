@@ -1,14 +1,19 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { Image } from 'expo-image';
 import { Slot, usePathname, useRouter } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SPRITES_AJO } from '@/components/ajo';
+import { entrada, salida } from '@/components/animacion';
 import { AyudaYaModal } from '@/components/modales';
 import { Icono, useEsAncho } from '@/components/ui';
 import { C, E, F, hundido, N, neo, R } from '@/constants/theme';
+import { useEspacio } from '@/context/espacio';
 
-type Ruta = '/' | '/ruta' | '/asistente' | '/directorio' | '/guias';
+type Ruta = '/' | '/ruta' | '/asistente' | '/directorio' | '/guias' | '/espacio';
 type IconoNav = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 /** Cada sección tiene su ícono de color, como en el diseño de referencia. */
@@ -20,6 +25,9 @@ const NAV: { href: Ruta; label: string; icono: IconoNav; color: string }[] = [
   { href: '/guias', label: 'Guías', icono: 'file-document', color: '#2BA59B' },
 ];
 
+/** Aparece solo cuando el QR de una institución abrió su espacio. */
+const NAV_ESPACIO = { href: '/espacio' as Ruta, label: 'Mi institución', icono: 'school' as IconoNav, color: '#3B6FD8' };
+
 const ANCHO_PANEL = 220;
 const ANCHO_PANEL_COLAPSADO = 76;
 
@@ -29,6 +37,8 @@ export default function AppShell() {
   const escritorio = useEsAncho(860); // desde 860 px cabe el panel lateral
   const [ayuda, setAyuda] = useState(false);
   const [colapsado, setColapsado] = useState(false); // solo presentación del panel lateral
+  const espacio = useEspacio();
+  const nav = espacio.datos ? [NAV[0], NAV_ESPACIO, ...NAV.slice(1)] : NAV;
 
   const activo = (href: Ruta) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
 
@@ -39,6 +49,11 @@ export default function AppShell() {
           <View style={[styles.panelCabecera, colapsado && { flexDirection: 'column', gap: E.m }]}>
             <Pressable onPress={() => router.push('/')} accessibilityRole="link" accessibilityLabel="VibeCheck, ir al inicio">
               <Text style={[styles.marca, colapsado && styles.marcaColapsada]}>{colapsado ? 'V' : 'VibeCheck'}</Text>
+              {!colapsado && espacio.datos && (
+                <Text style={styles.espacioNombre} numberOfLines={2}>
+                  {espacio.datos.nombre}
+                </Text>
+              )}
             </Pressable>
             <Pressable
               onPress={() => setColapsado(!colapsado)}
@@ -51,7 +66,7 @@ export default function AppShell() {
           </View>
 
           <View style={styles.navLista} accessibilityRole="tablist">
-            {NAV.map((n) => {
+            {nav.map((n) => {
               const a = activo(n.href);
               return (
                 <Pressable
@@ -75,6 +90,20 @@ export default function AppShell() {
 
           <View style={{ flex: 1 }} />
 
+          <Pressable
+            onPress={() => router.push('/colegio')}
+            accessibilityRole="link"
+            accessibilityLabel="Acceso para instituciones"
+            style={({ pressed }) => [
+              styles.accesoInst,
+              colapsado && { justifyContent: 'center', paddingHorizontal: 0 },
+              pathname.startsWith('/colegio') && styles.accesoInstActivo,
+              pressed && hundido,
+            ]}>
+            <Icono nombre="business-outline" tam={colapsado ? 22 : 18} color={C.tinta} />
+            {!colapsado && <Text style={styles.accesoInstTexto}>Acceso instituciones</Text>}
+          </Pressable>
+
           <BotonPedirAyuda onPress={() => setAyuda(true)} compacto={colapsado} />
         </View>
 
@@ -82,6 +111,7 @@ export default function AppShell() {
           <Slot />
         </View>
 
+        <AvisoEspacio abajo={E.xl} />
         <AyudaYaModal visible={ayuda} onCerrar={() => setAyuda(false)} />
       </SafeAreaView>
     );
@@ -92,6 +122,11 @@ export default function AppShell() {
       <View style={styles.cabecera}>
         <Pressable onPress={() => router.push('/')} accessibilityRole="link" accessibilityLabel="VibeCheck, ir al inicio">
           <Text style={styles.marcaMovil}>VibeCheck</Text>
+          {espacio.datos && (
+            <Text style={styles.espacioNombre} numberOfLines={1}>
+              {espacio.datos.nombre}
+            </Text>
+          )}
         </Pressable>
         <View style={styles.acciones}>
           <Pressable
@@ -102,6 +137,13 @@ export default function AppShell() {
             <Icono nombre="call" tam={16} color={C.textoInverso} />
             <Text style={styles.ayudaMovilTexto}>Ayuda</Text>
           </Pressable>
+          <Pressable
+            onPress={() => router.push('/colegio')}
+            style={({ pressed }) => [styles.accesoMovil, pressed && hundido]}
+            accessibilityRole="link"
+            accessibilityLabel="Acceso para instituciones">
+            <Icono nombre="business-outline" tam={20} color={C.tinta} />
+          </Pressable>
         </View>
       </View>
 
@@ -110,7 +152,7 @@ export default function AppShell() {
       </View>
 
       <View style={styles.tabBar} accessibilityRole="tablist">
-        {NAV.map((n) => {
+        {nav.map((n) => {
           const a = activo(n.href);
           return (
             <Pressable
@@ -124,15 +166,45 @@ export default function AppShell() {
                 <MaterialCommunityIcons name={n.icono} size={22} color={n.color} />
               </View>
               <Text style={[styles.tabTexto, a && { fontFamily: F.textoFuerte }]} numberOfLines={1}>
-                {n.label}
+                {n.href === '/espacio' ? 'Institución' : n.label}
               </Text>
             </Pressable>
           );
         })}
       </View>
 
+      <AvisoEspacio abajo={78} />
       <AyudaYaModal visible={ayuda} onCerrar={() => setAyuda(false)} />
     </SafeAreaView>
+  );
+}
+
+/** Aviso flotante cuando la institución actualiza el espacio mientras la app está abierta. */
+function AvisoEspacio({ abajo }: { abajo: number }) {
+  const router = useRouter();
+  const espacio = useEspacio();
+  if (!espacio.aviso) return null;
+  return (
+    <View pointerEvents="box-none" style={[styles.avisoContenedor, { bottom: abajo }]}>
+    <Animated.View
+      entering={entrada('arriba', 0, 320)}
+      exiting={salida}
+      style={styles.aviso}
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite">
+      <Image source={SPRITES_AJO.colegio} style={{ width: 40, height: 36 }} contentFit="contain" />
+      <Text style={styles.avisoTexto}>{espacio.aviso}</Text>
+      <Pressable
+        onPress={() => {
+          espacio.cerrarAviso();
+          router.push('/espacio');
+        }}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.avisoBoton, pressed && hundido]}>
+        <Text style={styles.avisoBotonTexto}>Ver</Text>
+      </Pressable>
+    </Animated.View>
+    </View>
   );
 }
 
@@ -221,8 +293,46 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: E.m,
   },
+  espacioNombre: { fontSize: 12, lineHeight: 15, fontFamily: F.textoMedio, color: C.textoSecundario, maxWidth: 180 },
   marcaMovil: { fontSize: 19, fontFamily: F.titulo, color: C.tinta, letterSpacing: -0.6 },
   acciones: { flexDirection: 'row', alignItems: 'center', gap: E.s },
+  avisoContenedor: { position: 'absolute', left: 0, right: 0, alignItems: 'center', paddingHorizontal: E.l },
+  aviso: {
+    ...neo(C.amarillo, N.sombra, R.l),
+    maxWidth: 460,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: E.m,
+    paddingVertical: E.s,
+    paddingLeft: E.m,
+    paddingRight: E.s,
+  },
+  avisoTexto: { flexShrink: 1, fontSize: 15, fontFamily: F.textoFuerte, color: C.tinta },
+  avisoBoton: { ...neo(C.violeta, N.sombraS, R.m), borderWidth: N.bordeS, paddingHorizontal: E.l, minHeight: 38, justifyContent: 'center' },
+  avisoBotonTexto: { fontSize: 14, fontFamily: F.textoFuerte, color: C.textoInverso },
+  accesoInst: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: E.s,
+    minHeight: 42,
+    paddingHorizontal: E.m,
+    marginBottom: E.m,
+    marginRight: E.s,
+    borderRadius: R.m,
+    borderWidth: N.bordeS,
+    borderColor: C.tinta,
+    backgroundColor: C.superficie,
+  },
+  accesoInstActivo: { backgroundColor: C.rosa },
+  accesoInstTexto: { fontSize: 14, fontFamily: F.textoFuerte, color: C.tinta },
+  accesoMovil: {
+    ...neo(C.superficie, N.sombraS, R.pill),
+    borderWidth: N.bordeS,
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   ayudaMovil: {
     ...neo(C.coral, N.sombraS, R.pill),
     borderWidth: N.bordeS,

@@ -208,3 +208,88 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: E.s },
   area: { minHeight: 72, paddingTop: E.m, textAlignVertical: 'top' },
 });
+
+/** Sugerencias para el equipo de desarrollo (anónimas, sin datos personales). */
+export function SugerenciaModal({
+  visible,
+  onCerrar,
+  institucionCodigo,
+  origen,
+  textoInicial,
+}: {
+  visible: boolean;
+  onCerrar: () => void;
+  institucionCodigo: string | null;
+  origen: 'estudiante' | 'institucion';
+  textoInicial?: string;
+}) {
+  return (
+    <Hoja visible={visible} onCerrar={onCerrar} titulo="Sugerir una mejora">
+      {visible && (
+        <FormularioSugerencia institucionCodigo={institucionCodigo} origen={origen} onCerrar={onCerrar} textoInicial={textoInicial} />
+      )}
+    </Hoja>
+  );
+}
+
+function FormularioSugerencia({
+  institucionCodigo,
+  origen,
+  onCerrar,
+  textoInicial,
+}: {
+  institucionCodigo: string | null;
+  origen: 'estudiante' | 'institucion';
+  onCerrar: () => void;
+  textoInicial?: string;
+}) {
+  const [texto, setTexto] = useState(textoInicial ?? '');
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [listo, setListo] = useState(false);
+
+  async function enviar() {
+    setEnviando(true);
+    setError(null);
+    try {
+      await api.sugerir(texto.trim(), institucionCodigo, origen);
+      setListo(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo enviar la sugerencia.');
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  if (listo) {
+    return (
+      <>
+        <Ajo momento="gracias" mensaje="¡Gracias! Tu idea llegó al equipo que desarrolla VibeCheck." />
+        <Boton texto="Cerrar" onPress={onCerrar} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Text style={T.secundario}>
+        {origen === 'institucion'
+          ? '¿Qué herramienta o ajuste le serviría a tu institución? Lo revisa el equipo de desarrollo.'
+          : '¿Qué le agregarías o cambiarías a la app? Lo revisa el equipo de desarrollo.'}
+      </Text>
+      <TextInput
+        value={texto}
+        onChangeText={setTexto}
+        maxLength={500}
+        multiline
+        placeholder="Escribe tu idea"
+        placeholderTextColor={C.textoTenue}
+        style={[estilosBase.input, styles.area]}
+        accessibilityLabel="Tu sugerencia"
+      />
+      <Text style={T.nota}>Es anónima. No escribas nombres, teléfonos ni correos.</Text>
+      {error && <Aviso tono="error" texto={error} />}
+      <Boton texto="Enviar sugerencia" onPress={enviar} cargando={enviando} deshabilitado={!texto.trim()} />
+    </>
+  );
+}

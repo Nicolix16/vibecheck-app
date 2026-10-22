@@ -6,10 +6,10 @@ import Animated from 'react-native-reanimated';
 
 import { entrada, Latido, salida } from '@/components/animacion';
 import { EstadoVigenciaVista } from '@/components/servicio-card';
-import { Aviso, Boton, Campo, Desplegable, Encabezado, Estado, Etiqueta, Pantalla, Seccion, useEsAncho } from '@/components/ui';
+import { Aviso, Boton, Campo, Chip, Desplegable, Encabezado, Estado, Etiqueta, Pantalla, Seccion, Tarjeta, useEsAncho } from '@/components/ui';
 import { C, E, F, R, T } from '@/constants/theme';
 import { almacen } from '@/lib/almacen';
-import { API_URL, api, type Metricas, type Reporte, type Servicio } from '@/lib/api';
+import { API_URL, api, type InstitucionCreada, type Metricas, type Reporte, type Servicio, type Sugerencia } from '@/lib/api';
 import { formatearFecha } from '@/lib/contacto';
 
 const TIPO_TEXTO: Record<Reporte['tipo'], string> = {
@@ -27,6 +27,7 @@ export default function Verificador() {
   const [reportes, setReportes] = useState<Reporte[]>([]);
   const [pendientes, setPendientes] = useState<Servicio[]>([]);
   const [metricas, setMetricas] = useState<Metricas | null>(null);
+  const [sugerencias, setSugerencias] = useState<Sugerencia[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [nuevo, setNuevo] = useState<Reporte | null>(null);
   const [enVivo, setEnVivo] = useState(false);
@@ -34,10 +35,16 @@ export default function Verificador() {
   const amplio = useEsAncho(860);
 
   const refrescar = useCallback(async (c: string) => {
-    const [r, p, m] = await Promise.all([api.admin.reportes(c), api.admin.pendientes(c), api.admin.metricas(c)]);
+    const [r, p, m, sg] = await Promise.all([
+      api.admin.reportes(c),
+      api.admin.pendientes(c),
+      api.admin.metricas(c),
+      api.admin.sugerencias(c),
+    ]);
     setReportes(r);
     setPendientes(p);
     setMetricas(m);
+    setSugerencias(sg);
   }, []);
 
   async function entrar() {
@@ -66,7 +73,10 @@ export default function Verificador() {
       refrescar(clave).catch(() => undefined);
     });
     conexion.on('ServicioActualizado', () => refrescar(clave).catch(() => undefined));
-    conexion.on('MetricasCambiaron', () => api.admin.metricas(clave).then(setMetricas).catch(() => undefined));
+    conexion.on('MetricasCambiaron', () => {
+      api.admin.metricas(clave).then(setMetricas).catch(() => undefined);
+      api.admin.sugerencias(clave).then(setSugerencias).catch(() => undefined);
+    });
     conexion.onreconnected(() => setEnVivo(true));
     conexion.onreconnecting(() => setEnVivo(false));
 
@@ -190,7 +200,96 @@ export default function Verificador() {
           </View>
         )}
       </Seccion>
+
+      <View style={[styles.dosColumnas, amplio && { flexDirection: 'row' }]}>
+        <View style={styles.col}>
+          <RegistrarInstitucion clave={clave} />
+        </View>
+        <View style={styles.col}>
+        <Seccion titulo={`Sugerencias (${sugerencias.length})`}>
+          {sugerencias.length === 0 ? (
+            <Text style={T.secundario}>Aún no llegan sugerencias.</Text>
+          ) : (
+            <View style={styles.tabla}>
+              {sugerencias.slice(0, 8).map((sg, i) => (
+                <Animated.View key={sg.id} entering={entrada('derecha', i, 260)} style={[styles.sugerencia, i > 0 && styles.filaBorde]}>
+                  <Text style={T.cuerpo}>“{sg.texto}”</Text>
+                  <Text style={T.nota}>
+                    {sg.origen === 'institucion' ? 'Institución' : 'Estudiante'}
+                    {sg.institucionCodigo ? ` · ${sg.institucionCodigo}` : ''} · {new Date(sg.creadoEn).toLocaleString('es-CO')}
+                  </Text>
+                </Animated.View>
+              ))}
+            </View>
+          )}
+        </Seccion>
+        </View>
+      </View>
     </Pantalla>
+  );
+}
+
+/** El equipo VibeCheck da de alta una institución; la clave se muestra una sola vez. */
+function RegistrarInstitucion({ clave }: { clave: string }) {
+  const [nombre, setNombre] = useState('');
+  const [tipo, setTipo] = useState('Colegio');
+  const [adminNombre, setAdminNombre] = useState('');
+  const [adminUsuario, setAdminUsuario] = useState('');
+  const [creada, setCreada] = useState<InstitucionCreada | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+
+  async function registrar() {
+    setEnviando(true);
+    setError(null);
+    try {
+      setCreada(await api.admin.registrarInstitucion(clave, nombre.trim(), tipo, adminNombre.trim(), adminUsuario.trim()));
+      setNombre('');
+      setAdminNombre('');
+      setAdminUsuario('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo registrar.');
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <Seccion titulo="Registrar institución">
+      <Tarjeta>
+        <Campo etiqueta="Nombre de la institución" value={nombre} onChangeText={setNombre} placeholder="Ej.: Colegio Ficticio del Llano" />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: E.s }}>
+          {['Colegio', 'Universidad', 'Otra'].map((t) => (
+            <Chip key={t} texto={t} activo={tipo === t} onPress={() => setTipo(t)} />
+          ))}
+        </View>
+        {error && <Aviso tono="error" texto={error} />}
+        <Campo etiqueta="Responsable de bienestar" value={adminNombre} onChangeText={setAdminNombre} placeholder="Ej.: Coordinación de Bienestar" />
+        <Campo
+          etiqueta="Usuario (correo institucional)"
+          value={adminUsuario}
+          onChangeText={setAdminUsuario}
+          autoCapitalize="none"
+          keyboardType="email-address"
+          placeholder="bienestar@institucion.edu.co"
+        />
+        <Boton
+          texto="Registrar y generar clave"
+          icono="key-outline"
+          onPress={registrar}
+          cargando={enviando}
+          deshabilitado={!nombre.trim() || !adminNombre.trim() || !adminUsuario.trim()}
+        />
+        {creada && (
+          <Animated.View entering={entrada('zoom', 0, 260)}>
+            <Aviso
+              tono="alerta"
+              texto={`${creada.nombre} (${creada.codigo}). Usuario: ${creada.usuario} · clave: ${creada.clave}. Entrégala al responsable; no se volverá a mostrar.`}
+            />
+          </Animated.View>
+        )}
+      </Tarjeta>
+    </Seccion>
   );
 }
 
@@ -291,6 +390,9 @@ function FilaServicio({
 }
 
 const styles = StyleSheet.create({
+  dosColumnas: { gap: E.xl, alignItems: 'flex-start' },
+  col: { flex: 1, minWidth: 300, alignSelf: 'stretch' },
+  sugerencia: { padding: E.l, gap: 2 },
   resumen: {
     flexDirection: 'row',
     backgroundColor: C.superficie,

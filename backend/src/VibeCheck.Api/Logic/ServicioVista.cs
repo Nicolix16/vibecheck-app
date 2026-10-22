@@ -26,7 +26,8 @@ public record ServicioDto(
     int ReportesPendientes,
     bool EsDemo,
     IReadOnlyList<Necesidad> Necesidades,
-    IReadOnlyList<ParaQuien> Publicos);
+    IReadOnlyList<ParaQuien> Publicos,
+    int? InstitucionId = null);
 
 public static class ServicioVista
 {
@@ -59,7 +60,8 @@ public static class ServicioVista
             reportesPendientes,
             s.EsDemo,
             ParsearLista<Necesidad>(s.Necesidades),
-            ParsearLista<ParaQuien>(s.Publicos));
+            ParsearLista<ParaQuien>(s.Publicos),
+            s.InstitucionId);
     }
 
     public static IReadOnlyList<T> ParsearLista<T>(string csv) where T : struct, Enum =>

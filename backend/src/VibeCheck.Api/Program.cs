@@ -11,6 +11,7 @@ builder.Services.AddDbContext<AppDb>(o =>
     o.UseSqlite(builder.Configuration.GetConnectionString("Db")
         ?? $"Data Source={Path.Combine(builder.Environment.ContentRootPath, "vibecheck.db")}"));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<SesionesInstitucion>();
 
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -44,6 +45,7 @@ app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 app.MapGet("/health", () => Results.Ok(new { estado = "ok" }));
 app.MapPublicEndpoints();
 app.MapAdminEndpoints();
+app.MapInstitucionEndpoints();
 app.MapHub<VerificadorHub>(VerificadorHub.Ruta);
 
 app.Run();

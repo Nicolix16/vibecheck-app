@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Ajo } from '@/components/ajo';
 import { Fuente } from '@/components/fuente';
+import { useEspacio } from '@/context/espacio';
 import { Boton, Enlace, Estado, FilaLista, Icono, Lista, Pantalla, useEsAncho } from '@/components/ui';
 import { C, E, F, hundido, N, neo, R, T } from '@/constants/theme';
 import { LINEAS_RESPALDO } from '@/data/lineas-respaldo';
@@ -18,6 +19,7 @@ export default function Inicio() {
   const amplio = useEsAncho();
   const heroEnFila = useEsAncho(1100); // panel lateral + texto y Ajo lado a lado
   const [lineas, setLineas] = useState<Servicio[]>(RESPALDO);
+  const espacio = useEspacio();
 
   useEffect(() => {
     // Las líneas 24/7 verificadas vienen del backend; si falla, se queda la copia local.
@@ -79,6 +81,27 @@ export default function Inicio() {
           </View>
         )}
       </View>
+
+      {espacio.datos && (
+        <Pressable
+          onPress={() => router.push('/espacio')}
+          accessibilityRole="link"
+          accessibilityLabel={`Abrir el espacio de bienestar de ${espacio.datos.nombre}`}
+          style={({ pressed }) => [styles.espacio, pressed && hundido]}>
+          <View style={styles.franjaIcono}>
+            <Icono nombre="school-outline" tam={22} color={C.tinta} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.tarjetaTitulo}>Espacio de {espacio.datos.nombre}</Text>
+            <Text style={[T.nota, { color: C.texto }]}>
+              {espacio.datos.modulos.length > 0
+                ? `${espacio.datos.modulos.length} herramientas, líneas y actividades de tu institución.`
+                : 'Líneas y actividades de tu institución.'}
+            </Text>
+          </View>
+          <Icono nombre="arrow-forward" tam={20} color={C.tinta} />
+        </Pressable>
+      )}
 
       {/* Tres tarjetas compactas; se reacomodan solas según el ancho */}
       <View style={styles.tarjetas}>
@@ -142,10 +165,10 @@ export default function Inicio() {
           <Icono nombre="school-outline" tam={22} color={C.tinta} />
         </View>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={styles.tarjetaTitulo}>¿Eres de un colegio o universidad?</Text>
-          <Text style={[T.nota, { color: C.texto }]}>Publica actividades de bienestar y descarga el QR para tu cartelera.</Text>
+          <Text style={styles.tarjetaTitulo}>¿Trabajas en bienestar de un colegio o universidad?</Text>
+          <Text style={[T.nota, { color: C.texto }]}>Activa herramientas para tus estudiantes, publica tus líneas y comparte tu QR.</Text>
         </View>
-        <Boton texto="Ir a Colegios" icono="arrow-forward" variante="secundario" pequeno onPress={() => router.push('/colegio')} />
+        <Boton texto="Panel para instituciones" icono="arrow-forward" variante="secundario" pequeno onPress={() => router.push('/colegio')} />
       </View>
     </Pantalla>
   );
@@ -190,6 +213,7 @@ const styles = StyleSheet.create({
   },
   llamarTexto: { fontSize: 14, fontFamily: F.textoFuerte, color: C.textoInverso },
 
+  espacio: { ...neo(C.celeste), flexDirection: 'row', alignItems: 'center', gap: E.m, paddingHorizontal: E.xl, paddingVertical: E.l },
   franja: { ...neo(C.lavanda), paddingHorizontal: E.xl, paddingVertical: E.l, gap: E.m },
   franjaFila: { flexDirection: 'row', alignItems: 'center' },
   franjaIcono: {

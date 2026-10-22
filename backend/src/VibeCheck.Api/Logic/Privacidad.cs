@@ -17,13 +17,16 @@ public static partial class Privacidad
     [GeneratedRegex(@"\d(?:[\s.\-]?\d){6,}")]
     private static partial Regex NumeroLargo();
 
-    public static string? Validar(string? comentario)
+    public static string? Validar(string? comentario, int maximo = MaxComentario)
     {
         if (string.IsNullOrWhiteSpace(comentario)) return null;
-        if (comentario.Length > MaxComentario)
-            return $"El comentario no puede superar {MaxComentario} caracteres.";
-        if (Correo().IsMatch(comentario) || NumeroLargo().IsMatch(comentario))
-            return "Por tu privacidad, no incluyas correos, teléfonos ni números de documento en el comentario.";
+        if (comentario.Length > maximo)
+            return $"El texto no puede superar {maximo} caracteres.";
+        if (ContieneDatosPersonales(comentario))
+            return "Por tu privacidad, no incluyas correos, teléfonos ni números de documento.";
         return null;
     }
+
+    public static bool ContieneDatosPersonales(string texto) =>
+        Correo().IsMatch(texto) || NumeroLargo().IsMatch(texto);
 }

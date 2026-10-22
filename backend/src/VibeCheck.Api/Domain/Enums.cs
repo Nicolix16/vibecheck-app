@@ -64,6 +64,18 @@ public enum EstadoReporte
     Descartado,
 }
 
+/// <summary>
+/// Herramientas que cada institución puede activar para su espacio. Ninguna registra
+/// ni evalúa el estado emocional de la persona; las que guardan algo lo hacen solo en el dispositivo.
+/// </summary>
+public enum ModuloInstitucional
+{
+    Respiracion,
+    Pomodoro,
+    Pendientes,
+    CuidarAjo,
+}
+
 /// <summary>Eventos anónimos y agregados. Nunca se asocian a una persona.</summary>
 public enum TipoEvento
 {
