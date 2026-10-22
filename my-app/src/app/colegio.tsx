@@ -18,7 +18,7 @@ import {
   estilosBase,
   useEsAncho,
 } from '@/components/ui';
-import { C, E, R, T } from '@/constants/theme';
+import { C, E, F, R, T } from '@/constants/theme';
 import { almacen } from '@/lib/almacen';
 import { api, type Institucion } from '@/lib/api';
 
@@ -218,7 +218,7 @@ function PublicarActividad({ codigo, onPublicada }: { codigo: string; onPublicad
 
 const styles = StyleSheet.create({
   busqueda: { flexDirection: 'row', gap: E.s },
-  enlaceTexto: { color: C.violeta, fontWeight: '600' },
+  enlaceTexto: { color: C.violeta, fontFamily: F.textoMedio },
   filaTitulo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: E.s },
   actividad: { flexDirection: 'row', gap: E.l, padding: E.l, alignItems: 'flex-start' },
   fecha: {
@@ -228,8 +228,8 @@ const styles = StyleSheet.create({
     backgroundColor: C.violetaSuave,
     alignItems: 'center',
   },
-  fechaDia: { fontSize: 20, fontWeight: '700', color: C.indigo, lineHeight: 24 },
-  fechaMes: { fontSize: 12, fontWeight: '600', color: C.violeta, textTransform: 'uppercase' },
+  fechaDia: { fontSize: 16, fontFamily: F.titulo, color: C.indigo, lineHeight: 20 },
+  fechaMes: { fontSize: 12, fontFamily: F.textoMedio, color: C.violeta, textTransform: 'uppercase' },
   columnas: { gap: E.l, alignItems: 'stretch' },
   qrTarjeta: { alignItems: 'center', justifyContent: 'center' },
   qr: { width: 200, height: 200 },

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { GuionRompehielo } from '@/components/apoyo-chat';
 import { ReporteModal } from '@/components/modales';
 import { ServicioCard, VIGENCIA } from '@/components/servicio-card';
 import { Aviso, Boton, Buscador, Cargando, Chip, Desplegable, Encabezado, Estado, Pantalla } from '@/components/ui';
-import { E, T } from '@/constants/theme';
+import { C, E, T } from '@/constants/theme';
 import { obtenerServicios, type Categoria, type EstadoVigencia, type Servicio } from '@/lib/api';
 import { formatearFecha } from '@/lib/contacto';
 
@@ -32,6 +32,9 @@ export default function Directorio() {
   const [categoria, setCategoria] = useState<Categoria | 'Todas'>('Todas');
   const [busqueda, setBusqueda] = useState('');
   const [reportar, setReportar] = useState<Servicio | null>(null);
+  const { width } = useWindowDimensions();
+  // Dos columnas cuando el área de contenido (sin el panel lateral) es amplia.
+  const dosColumnas = (width >= 860 ? width - 220 : width) >= 900;
 
   const cargar = useCallback(() => {
     obtenerServicios()
@@ -55,27 +58,39 @@ export default function Directorio() {
     );
   }, [servicios, soloAbiertos, categoria, busqueda]);
 
+  const chips = (
+    <>
+      <Chip texto="Abierto ahora" icono="time-outline" activo={soloAbiertos} onPress={() => setSoloAbiertos(!soloAbiertos)} />
+      <View style={styles.divisor} />
+      {CATEGORIAS.map((c) => (
+        <Chip key={c.valor} texto={c.texto} activo={categoria === c.valor} onPress={() => setCategoria(c.valor)} />
+      ))}
+    </>
+  );
+
   return (
-    <Pantalla ancho={760}>
+    <Pantalla ancho={1080}>
       <Encabezado
-        titulo="Directorio verificado"
+        titulo="Directorio Verificado"
         subtitulo="Cada servicio muestra su fuente oficial y la fecha de verificación. Si un dato no está confirmado, no mostramos su contacto."
       />
 
-      <View style={{ gap: E.m }}>
-        <Buscador
-          value={busqueda}
-          onChangeText={setBusqueda}
-          placeholder="Buscar por nombre o entidad"
-          accessibilityLabel="Buscar servicio"
-        />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filtros}>
-          <Chip texto="Abierto ahora" icono="time-outline" activo={soloAbiertos} onPress={() => setSoloAbiertos(!soloAbiertos)} />
-          <View style={styles.divisor} />
-          {CATEGORIAS.map((c) => (
-            <Chip key={c.valor} texto={c.texto} activo={categoria === c.valor} onPress={() => setCategoria(c.valor)} />
-          ))}
-        </ScrollView>
+      <View style={{ gap: E.l + 2 }}>
+        <View style={dosColumnas ? { maxWidth: 560 } : undefined}>
+          <Buscador
+            value={busqueda}
+            onChangeText={setBusqueda}
+            placeholder="Buscar por nombre o entidad"
+            accessibilityLabel="Buscar servicio"
+          />
+        </View>
+        {dosColumnas ? (
+          <View style={[styles.filtros, { flexWrap: 'wrap' }]}>{chips}</View>
+        ) : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.filtros, styles.filtrosScroll]}>
+            {chips}
+          </ScrollView>
+        )}
         <Desplegable titulo="¿Qué significan los estados de verificación?">
           <View style={{ gap: E.s }}>
             {LEYENDA.map((l) => (
@@ -102,14 +117,18 @@ export default function Directorio() {
 
       {servicios && (
         <View style={{ gap: E.l }}>
-          <Text style={T.notaFuerte} accessibilityLiveRegion="polite">
+          <Text style={[T.notaFuerte, { color: C.texto }]} accessibilityLiveRegion="polite">
             {filtrados.length === 0
               ? 'No hay servicios con esos filtros.'
               : `${filtrados.length} ${filtrados.length === 1 ? 'servicio' : 'servicios'}`}
           </Text>
-          {filtrados.map((s) => (
-            <ServicioCard key={s.id} s={s} onReportar={setReportar} />
-          ))}
+          <View style={[styles.grid, dosColumnas && styles.gridDos]}>
+            {filtrados.map((s) => (
+              <View key={s.id} style={dosColumnas ? styles.celda : undefined}>
+                <ServicioCard s={s} onReportar={setReportar} />
+              </View>
+            ))}
+          </View>
         </View>
       )}
 
@@ -119,7 +138,11 @@ export default function Directorio() {
 }
 
 const styles = StyleSheet.create({
-  filtros: { gap: E.s, alignItems: 'center', paddingRight: E.l },
-  divisor: { width: 1, height: 24, backgroundColor: '#E3E6EF', marginHorizontal: E.xs },
+  filtros: { flexDirection: 'row', gap: E.m, alignItems: 'center' },
+  filtrosScroll: { paddingRight: E.l, paddingBottom: 6, paddingTop: 2 },
+  divisor: { width: 2, height: 24, backgroundColor: C.tinta, marginHorizontal: E.xs, opacity: 0.6 },
+  grid: { gap: E.xl },
+  gridDos: { flexDirection: 'row', flexWrap: 'wrap', columnGap: E.xl, rowGap: E.xl },
+  celda: { flexBasis: '47%', flexGrow: 1 },
   leyendaFila: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: E.s, rowGap: 2 },
 });

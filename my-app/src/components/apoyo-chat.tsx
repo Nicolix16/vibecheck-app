@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Boton, Desplegable, Icono } from '@/components/ui';
-import { C, E, R, T } from '@/constants/theme';
+import { C, E, N, neo, R, T } from '@/constants/theme';
 import { GUION_ROMPEHIELO, MITOS, TITULO_GUION, TITULO_MITOS } from '@/data/apoyo';
 import type { Servicio } from '@/lib/api';
 import { leerEnVoz } from '@/lib/accesibilidad';
@@ -94,10 +94,8 @@ export function MitosRealidad({ inicial = false }: { inicial?: boolean }) {
 
 const styles = StyleSheet.create({
   caja: {
-    backgroundColor: C.superficie,
-    borderWidth: 1,
-    borderColor: C.borde,
-    borderRadius: R.l,
+    ...neo(C.superficie, N.sombraS, R.m),
+    borderWidth: N.bordeS,
     paddingHorizontal: E.l,
     paddingVertical: E.s,
   },
@@ -105,8 +103,9 @@ const styles = StyleSheet.create({
     backgroundColor: C.violetaSuave,
     borderRadius: R.m,
     padding: E.m,
-    borderLeftWidth: 3,
-    borderLeftColor: C.violeta,
+    borderWidth: 2,
+    borderColor: C.tinta,
+    borderLeftWidth: 6,
   },
   acciones: { flexDirection: 'row', flexWrap: 'wrap', gap: E.s },
   fila: { flexDirection: 'row', alignItems: 'flex-start', gap: E.s },

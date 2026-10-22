@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
@@ -13,8 +14,8 @@ import {
 
 import { GuionRompehielo, MitosRealidad } from '@/components/apoyo-chat';
 import { ServicioCard } from '@/components/servicio-card';
-import { Boton, BotonIcono, Chip, Enlace, estilosBase, FilaLista, Icono, Lista } from '@/components/ui';
-import { C, E, R, T } from '@/constants/theme';
+import { Boton, BotonIcono, Chip, Enlace, estilosBase, FilaLista, Lista } from '@/components/ui';
+import { C, E, F, N, neo, R, T } from '@/constants/theme';
 import { guiaPorId } from '@/data/guias';
 import { LINEAS_RESPALDO } from '@/data/lineas-respaldo';
 import { leerEnVoz } from '@/lib/accesibilidad';
@@ -97,17 +98,20 @@ export default function AsistenteScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.contenedor}>
+        <View style={styles.tarjeta}>
         <View style={styles.cabecera}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={T.subtitulo} accessibilityRole="header">
+            <Text style={styles.cabeceraTitulo} accessibilityRole="header">
               VibeBot
             </Text>
-            <Text style={T.nota}>
+            <Text style={[T.nota, { color: C.textoInverso, fontSize: 14 }]}>
               Asistente automático: no es una persona ni un profesional de salud. No diagnostica ni evalúa cómo estás: te
               conecta con líneas de ayuda verificadas. Lo que escribes no se guarda.
             </Text>
           </View>
-          <BotonIcono icono="trash-outline" etiqueta="Borrar conversación" onPress={borrar} />
+          <View style={styles.borrar}>
+            <BotonIcono icono="trash-outline" etiqueta="Borrar conversación" onPress={borrar} />
+          </View>
         </View>
 
         <ScrollView
@@ -118,7 +122,7 @@ export default function AsistenteScreen() {
           {mensajes.map((m) =>
             m.de === 'persona' ? (
               <View key={m.id} style={styles.burbujaPersona}>
-                <Text style={[T.cuerpo, { color: C.textoInverso }]}>{m.texto}</Text>
+                <Text style={[T.cuerpo, { fontFamily: F.textoFuerte }]}>{m.texto}</Text>
               </View>
             ) : (
               <RespuestaVista
@@ -129,15 +133,16 @@ export default function AsistenteScreen() {
             )
           )}
           {enviando && <Text style={T.nota}>Buscando…</Text>}
-
-          {!enviando && ultimo.de === 'asistente' && ultimo.respuesta.sugerencias.length > 0 && (
-            <View style={styles.sugerencias}>
-              {ultimo.respuesta.sugerencias.map((s) => (
-                <Chip key={s} texto={s} onPress={() => enviar(s)} />
-              ))}
-            </View>
-          )}
         </ScrollView>
+        </View>
+
+        {!enviando && ultimo.de === 'asistente' && ultimo.respuesta.sugerencias.length > 0 && (
+          <View style={styles.sugerencias}>
+            {ultimo.respuesta.sugerencias.map((s) => (
+              <Chip key={s} texto={s} onPress={() => enviar(s)} />
+            ))}
+          </View>
+        )}
 
         <View style={styles.entrada}>
           <TextInput
@@ -167,7 +172,7 @@ function RespuestaVista({ r, onGuia }: { r: RespuestaAsistente; onGuia: (id: str
     <View style={styles.respuesta}>
       <View style={styles.filaBot}>
         <View style={styles.avatar}>
-          <Icono nombre="heart" tam={16} color={C.menta} />
+          <Image source={require('@/assets/images/axolotl/feliz.png')} style={styles.avatarImg} contentFit="contain" />
         </View>
         <View style={styles.burbujaBot}>
           <Text style={T.cuerpo}>{r.texto}</Text>
@@ -221,56 +226,60 @@ function RespuestaVista({ r, onGuia }: { r: RespuestaAsistente; onGuia: (id: str
 }
 
 const styles = StyleSheet.create({
-  contenedor: { flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  contenedor: { flex: 1, width: '100%', maxWidth: 1000, alignSelf: 'center', padding: E.l, gap: E.m },
+  tarjeta: { ...neo(), flex: 1, overflow: 'hidden' },
   cabecera: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: E.m,
-    paddingHorizontal: E.l,
+    paddingHorizontal: E.xl,
     paddingTop: E.l,
-    paddingBottom: E.m,
-    borderBottomWidth: 1,
-    borderBottomColor: C.separador,
+    paddingBottom: E.l,
+    backgroundColor: C.violeta,
+    borderBottomWidth: N.borde,
+    borderBottomColor: C.tinta,
   },
+  cabeceraTitulo: { fontSize: 21, lineHeight: 27, fontFamily: F.titulo, color: C.textoInverso, letterSpacing: -0.3 },
+  borrar: { ...neo(C.superficie, N.sombraS, R.m), borderWidth: N.bordeS },
   lista: { padding: E.l, gap: E.l },
   burbujaPersona: {
+    ...neo(C.menta, N.sombraS, R.l),
+    borderWidth: N.bordeS,
     alignSelf: 'flex-end',
     maxWidth: '85%',
-    backgroundColor: C.violeta,
-    borderRadius: R.l,
-    borderBottomRightRadius: R.s / 2,
     paddingHorizontal: E.l,
     paddingVertical: E.m,
   },
   respuesta: { gap: E.m },
   filaBot: { flexDirection: 'row', alignItems: 'flex-start', gap: E.s },
   avatar: {
-    width: 32,
-    height: 32,
+    width: 40,
+    height: 40,
     borderRadius: R.pill,
-    backgroundColor: C.indigo,
+    backgroundColor: C.rosaHero,
+    borderWidth: 2,
+    borderColor: C.tinta,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
+  avatarImg: { width: 30, height: 28 },
   burbujaBot: {
     flexShrink: 1,
-    backgroundColor: C.superficie,
-    borderWidth: 1,
-    borderColor: C.borde,
+    backgroundColor: C.lavanda,
+    borderWidth: 2,
+    borderColor: C.tinta,
     borderRadius: R.l,
-    borderTopLeftRadius: R.s / 2,
     paddingHorizontal: E.l,
     paddingVertical: E.m,
   },
-  adjuntos: { gap: E.m, paddingLeft: 40 },
+  adjuntos: { gap: E.m, paddingLeft: 48 },
   botonesLinea: { flexDirection: 'row', alignItems: 'center', gap: E.xs },
-  sugerencias: { flexDirection: 'row', flexWrap: 'wrap', gap: E.s },
+  sugerencias: { flexDirection: 'row', flexWrap: 'wrap', gap: E.m },
   entrada: {
     flexDirection: 'row',
-    gap: E.s,
-    padding: E.l,
-    borderTopWidth: 1,
-    borderTopColor: C.separador,
+    gap: E.m,
     alignItems: 'center',
+    paddingBottom: E.xs,
   },
 });

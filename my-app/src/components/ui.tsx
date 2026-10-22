@@ -14,7 +14,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { BP, C, E, R, T } from '@/constants/theme';
+import { BP, C, E, F, hundido, N, neo, R, T } from '@/constants/theme';
 
 export type NombreIcono = ComponentProps<typeof Ionicons>['name'];
 
@@ -32,28 +32,54 @@ export function Pantalla({ children, ancho = 760, pie = true }: { children: Reac
   const amplio = useEsAncho();
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={[styles.scrollContenido, amplio && styles.scrollAmplio]}>
-      <View style={[styles.columna, { maxWidth: ancho }]}>
+      <View style={[styles.columna, amplio && { gap: E.xl + 4 }, { maxWidth: ancho }]}>
         {children}
-        {pie && (
-          <Text style={styles.pieLimites}>
-            VibeCheck no es un servicio de salud: no diagnostica ni reemplaza a un profesional. Te conecta con servicios
-            verificados.
-          </Text>
-        )}
+        {pie && <PieLimites />}
       </View>
     </ScrollView>
   );
 }
 
-export function Encabezado({ titulo, subtitulo, accion }: { titulo: string; subtitulo?: string; accion?: ReactNode }) {
+/** Franja lavanda con los límites de la app (aparece al final de cada pantalla). */
+export function PieLimites() {
   return (
-    <View style={styles.encabezado}>
+    <View style={styles.pieLimites}>
+      <Text style={styles.pieTexto}>
+        VibeCheck no es un servicio de salud: <Text style={{ fontFamily: F.textoFuerte }}>no diagnostica ni reemplaza a un profesional.</Text>{' '}
+        Te conecta con servicios verificados.
+      </Text>
+    </View>
+  );
+}
+
+/** Encabezado en caja lavanda con borde grueso, como en el diseño de referencia. */
+export function Encabezado({
+  titulo,
+  subtitulo,
+  accion,
+  insignia,
+  fondo = C.lavanda,
+}: {
+  titulo: string;
+  subtitulo?: string;
+  accion?: ReactNode;
+  insignia?: string;
+  fondo?: string;
+}) {
+  const amplio = useEsAncho();
+  return (
+    <View style={[styles.encabezado, { backgroundColor: fondo }]}>
       <View style={{ flex: 1, minWidth: 220, gap: E.xs }}>
-        <Text style={T.titulo} accessibilityRole="header">
+        <Text style={[T.titulo, amplio && { fontSize: 23, lineHeight: 30 }]} accessibilityRole="header">
           {titulo}
         </Text>
-        {subtitulo ? <Text style={T.secundario}>{subtitulo}</Text> : null}
+        {subtitulo ? <Text style={[T.cuerpo, { color: C.texto }]}>{subtitulo}</Text> : null}
       </View>
+      {insignia ? (
+        <View style={styles.insignia}>
+          <Text style={styles.insigniaTexto}>{insignia}</Text>
+        </View>
+      ) : null}
       {accion}
     </View>
   );
@@ -79,7 +105,7 @@ export function Seccion({ titulo, accion, children }: { titulo?: string; accion?
   );
 }
 
-/** Superficie blanca. Úsala solo para agrupar contenido relacionado. */
+/** Superficie crema con borde grueso y sombra sólida. */
 export function Tarjeta({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.tarjeta, style]}>{children}</View>;
 }
@@ -111,6 +137,7 @@ export function Boton({
 }) {
   const v = VARIANTES[variante];
   const inactivo = deshabilitado || cargando;
+  const fantasma = variante === 'fantasma';
   return (
     <Pressable
       onPress={onPress}
@@ -121,16 +148,17 @@ export function Boton({
       style={({ pressed }) => [
         styles.boton,
         pequeno && styles.botonPequeno,
-        variante === 'fantasma' && styles.botonFantasma,
-        { backgroundColor: pressed && !inactivo ? v.presionado : v.fondo, borderColor: v.borde },
-        inactivo && { opacity: 0.45 },
+        fantasma ? styles.botonFantasma : styles.botonNeo,
+        { backgroundColor: pressed && !inactivo ? v.presionado : v.fondo },
+        pressed && !inactivo && !fantasma && hundido,
+        inactivo && { opacity: 0.5 },
         style,
       ]}>
       {cargando ? (
         <ActivityIndicator color={v.texto} />
       ) : (
         <>
-          {icono && <Icono nombre={icono} tam={pequeno ? 16 : 18} color={colorIcono ?? v.texto} />}
+          {icono && <Icono nombre={icono} tam={pequeno ? 16 : 20} color={colorIcono ?? v.texto} />}
           <Text style={[styles.botonTexto, pequeno && styles.botonTextoPequeno, { color: v.texto }]}>{texto}</Text>
         </>
       )}
@@ -138,18 +166,18 @@ export function Boton({
   );
 }
 
-const VARIANTES: Record<Variante, { fondo: string; presionado: string; texto: string; borde: string }> = {
-  primario: { fondo: C.violeta, presionado: C.violetaHover, texto: C.textoInverso, borde: C.violeta },
-  secundario: { fondo: C.superficie, presionado: C.neutroSuave, texto: C.texto, borde: C.borde },
-  fantasma: { fondo: 'transparent', presionado: C.violetaSuave, texto: C.violeta, borde: 'transparent' },
-  peligro: { fondo: C.peligroSuave, presionado: '#F9D9DF', texto: C.peligro, borde: C.peligroSuave },
+const VARIANTES: Record<Variante, { fondo: string; presionado: string; texto: string }> = {
+  primario: { fondo: C.violeta, presionado: C.violetaHover, texto: C.textoInverso },
+  secundario: { fondo: C.superficie, presionado: C.neutroSuave, texto: C.texto },
+  fantasma: { fondo: 'transparent', presionado: C.violetaSuave, texto: C.violeta },
+  peligro: { fondo: C.coral, presionado: '#E05555', texto: C.textoInverso },
 };
 
 export function BotonIcono({
   icono,
   etiqueta,
   onPress,
-  color = C.textoSecundario,
+  color = C.texto,
 }: {
   icono: NombreIcono;
   etiqueta: string;
@@ -162,7 +190,7 @@ export function BotonIcono({
       accessibilityRole="button"
       accessibilityLabel={etiqueta}
       hitSlop={6}
-      style={({ pressed }) => [styles.botonIcono, pressed && { backgroundColor: C.neutroSuave }]}>
+      style={({ pressed }) => [styles.botonIcono, pressed && { backgroundColor: C.violetaSuave }]}>
       <Icono nombre={icono} color={color} />
     </Pressable>
   );
@@ -183,9 +211,9 @@ export function Chip({ texto, activo, onPress, icono }: { texto: string; activo?
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: !!activo }}
-      style={({ pressed }) => [styles.chip, activo && styles.chipActivo, pressed && { opacity: 0.8 }]}>
-      {(activo || icono) && <Icono nombre={activo ? 'checkmark' : icono!} tam={16} color={activo ? C.violeta : C.textoSecundario} />}
-      <Text style={[styles.chipTexto, activo && { color: C.violeta }]}>{texto}</Text>
+      style={({ pressed }) => [styles.chip, activo && styles.chipActivo, pressed && hundido]}>
+      {(activo || icono) && <Icono nombre={activo ? 'checkmark' : icono!} tam={17} color={C.texto} />}
+      <Text style={styles.chipTexto}>{texto}</Text>
     </Pressable>
   );
 }
@@ -194,7 +222,7 @@ export function Chip({ texto, activo, onPress, icono }: { texto: string; activo?
 export function Etiqueta({ texto }: { texto: string }) {
   return (
     <View style={styles.etiqueta}>
-      <Text style={T.notaFuerte}>{texto}</Text>
+      <Text style={[T.notaFuerte, { color: C.texto }]}>{texto}</Text>
     </View>
   );
 }
@@ -211,7 +239,7 @@ export function Estado({ icono, texto, color }: { icono: NombreIcono; texto: str
 
 type TonoAviso = 'info' | 'alerta' | 'error' | 'desconexion';
 const TONOS: Record<TonoAviso, { fondo: string; texto: string; icono: NombreIcono }> = {
-  info: { fondo: C.violetaSuave, texto: C.indigo, icono: 'information-circle-outline' },
+  info: { fondo: C.celeste, texto: C.texto, icono: 'information-circle-outline' },
   alerta: { fondo: C.alertaSuave, texto: C.alerta, icono: 'alert-circle-outline' },
   error: { fondo: C.peligroSuave, texto: C.peligro, icono: 'close-circle-outline' },
   desconexion: { fondo: C.neutroSuave, texto: C.textoSecundario, icono: 'cloud-offline-outline' },
@@ -239,7 +267,7 @@ export function Cargando({ texto = 'Cargando…' }: { texto?: string }) {
   );
 }
 
-/** Lista con separadores finos en una sola superficie (en lugar de una tarjeta por fila). */
+/** Lista con separadores en una sola superficie (en lugar de una tarjeta por fila). */
 export function Lista({ children }: { children: ReactNode }) {
   const items = Children.toArray(children).filter(Boolean);
   return (
@@ -271,14 +299,14 @@ export function FilaLista({
     <>
       {icono && (
         <View style={styles.filaIcono}>
-          <Icono nombre={icono} color={C.violeta} />
+          <Icono nombre={icono} color={C.texto} />
         </View>
       )}
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={T.cuerpoFuerte}>{titulo}</Text>
         {descripcion ? <Text style={T.nota}>{descripcion}</Text> : null}
       </View>
-      {derecha ?? (onPress ? <Icono nombre="chevron-forward" tam={18} color={C.textoTenue} /> : null)}
+      {derecha ?? (onPress ? <Icono nombre="chevron-forward" tam={20} color={C.texto} /> : null)}
     </>
   );
   if (!onPress) return <View style={styles.fila}>{contenido}</View>;
@@ -287,7 +315,7 @@ export function FilaLista({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={descripcion ? `${titulo}. ${descripcion}` : titulo}
-      style={({ pressed }) => [styles.fila, pressed && { backgroundColor: C.fondo }]}>
+      style={({ pressed }) => [styles.fila, pressed && { backgroundColor: C.violetaSuave }]}>
       {contenido}
     </Pressable>
   );
@@ -296,7 +324,7 @@ export function FilaLista({
 export function Campo({ etiqueta, ...props }: TextInputProps & { etiqueta: string }) {
   return (
     <View style={{ gap: E.xs }}>
-      <Text style={T.notaFuerte}>{etiqueta}</Text>
+      <Text style={[T.notaFuerte, { color: C.texto }]}>{etiqueta}</Text>
       <TextInput placeholderTextColor={C.textoTenue} accessibilityLabel={etiqueta} {...props} style={[styles.input, props.style]} />
     </View>
   );
@@ -305,8 +333,8 @@ export function Campo({ etiqueta, ...props }: TextInputProps & { etiqueta: strin
 export function Buscador(props: TextInputProps) {
   return (
     <View style={styles.buscador}>
-      <Icono nombre="search" color={C.textoTenue} />
-      <TextInput placeholderTextColor={C.textoTenue} {...props} style={styles.buscadorInput} />
+      <Icono nombre="search" tam={22} color={C.texto} />
+      <TextInput placeholderTextColor={C.textoSecundario} {...props} style={styles.buscadorInput} />
     </View>
   );
 }
@@ -320,8 +348,8 @@ export function Desplegable({ titulo, children, inicial = false }: { titulo: str
         accessibilityRole="button"
         accessibilityState={{ expanded: abierto }}
         style={styles.desplegableCab}>
-        <Text style={[T.notaFuerte, { color: C.violeta }]}>{titulo}</Text>
-        <Icono nombre={abierto ? 'chevron-up' : 'chevron-down'} tam={16} color={C.violeta} />
+        <Text style={[T.cuerpoFuerte, { flexShrink: 1 }]}>{titulo}</Text>
+        <Icono nombre={abierto ? 'chevron-up' : 'chevron-down'} tam={18} color={C.texto} />
       </Pressable>
       {abierto && <View style={{ paddingTop: E.s }}>{children}</View>}
     </View>
@@ -330,75 +358,115 @@ export function Desplegable({ titulo, children, inicial = false }: { titulo: str
 
 export const estilosBase = StyleSheet.create({
   input: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: C.borde,
+    minHeight: 43,
+    borderWidth: N.bordeS,
+    borderColor: C.tinta,
     borderRadius: R.m,
     paddingHorizontal: E.l,
-    fontSize: 15,
+    fontSize: 16,
+    fontFamily: F.texto,
     backgroundColor: C.superficie,
     color: C.texto,
+    boxShadow: N.sombraS,
   },
 });
 
 const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: C.fondo },
   scrollContenido: { paddingHorizontal: E.l, paddingTop: E.xl, paddingBottom: E.xxxl, alignItems: 'center' },
-  scrollAmplio: { paddingHorizontal: E.xl, paddingTop: E.xxl },
-  columna: { width: '100%', gap: E.xxl },
-  pieLimites: { ...T.nota, color: C.textoTenue, textAlign: 'center', marginTop: E.l },
-  encabezado: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: E.m },
+  scrollAmplio: { paddingHorizontal: E.xxl, paddingTop: E.xxl + 4 },
+  columna: { width: '100%', gap: E.xl },
+  pieLimites: {
+    ...neo(C.lavanda, N.sombraM, R.m),
+    paddingHorizontal: E.l,
+    paddingVertical: E.m,
+    marginTop: E.s,
+  },
+  pieTexto: { fontSize: 13, lineHeight: 18, fontFamily: F.textoMedio, color: C.texto, textAlign: 'center' },
+  encabezado: {
+    ...neo(C.lavanda),
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: E.m,
+    paddingHorizontal: E.xl,
+    paddingVertical: E.l + 2,
+  },
+  insignia: {
+    ...neo(C.superficie, N.sombraS, R.m),
+    borderWidth: N.bordeS,
+    paddingHorizontal: E.m,
+    paddingVertical: E.xs + 2,
+  },
+  insigniaTexto: { fontSize: 15, fontFamily: F.textoFuerte, color: C.texto },
   seccionCab: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: E.s, flexWrap: 'wrap' },
   tarjeta: {
-    backgroundColor: C.superficie,
-    borderRadius: R.l,
-    borderWidth: 1,
-    borderColor: C.borde,
+    ...neo(),
     padding: E.xl,
     gap: E.m,
   },
   boton: {
-    minHeight: 48,
+    minHeight: 41,
     paddingHorizontal: E.xl,
     borderRadius: R.m,
-    borderWidth: 1,
     flexDirection: 'row',
     gap: E.s,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  botonNeo: { borderWidth: N.bordeS, borderColor: C.tinta, boxShadow: N.sombraM },
   botonPequeno: { minHeight: 40, paddingHorizontal: E.l },
-  botonFantasma: { paddingHorizontal: E.m },
-  botonTexto: { fontSize: 15, fontWeight: '600' },
+  botonFantasma: { paddingHorizontal: E.m, borderWidth: 0 },
+  botonTexto: { fontSize: 14, fontFamily: F.textoFuerte },
   botonTextoPequeno: { fontSize: 14 },
   botonIcono: { width: 40, height: 40, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center' },
   enlace: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', minHeight: 32 },
-  enlaceTexto: { fontSize: 15, fontWeight: '600', color: C.violeta },
+  enlaceTexto: { fontSize: 15, fontFamily: F.textoFuerte, color: C.violeta },
   chip: {
-    minHeight: 40,
-    paddingHorizontal: E.m + 2,
+    minHeight: 42,
+    paddingHorizontal: E.l,
     borderRadius: R.pill,
-    borderWidth: 1,
-    borderColor: C.borde,
+    borderWidth: N.bordeS,
+    borderColor: C.tinta,
     backgroundColor: C.superficie,
+    boxShadow: N.sombraS,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: E.xs,
+    gap: E.xs + 2,
   },
-  chipActivo: { backgroundColor: C.violetaSuave, borderColor: C.violetaSuave },
-  chipTexto: { fontSize: 14, fontWeight: '600', color: C.texto },
-  etiqueta: { backgroundColor: C.neutroSuave, borderRadius: R.s, paddingHorizontal: E.s, paddingVertical: 2, alignSelf: 'flex-start' },
+  chipActivo: { backgroundColor: C.lavanda },
+  chipTexto: { fontSize: 15, fontFamily: F.textoFuerte, color: C.texto },
+  etiqueta: {
+    backgroundColor: C.amarillo,
+    borderWidth: 2,
+    borderColor: C.tinta,
+    borderRadius: R.s,
+    paddingHorizontal: E.s,
+    paddingVertical: 1,
+    alignSelf: 'flex-start',
+  },
   estado: { flexDirection: 'row', alignItems: 'center', gap: E.xs },
-  aviso: { flexDirection: 'row', gap: E.m, padding: E.l, borderRadius: R.m, alignItems: 'flex-start' },
-  cargando: { paddingVertical: E.xxl, alignItems: 'center', gap: E.m },
-  lista: { backgroundColor: C.superficie, borderRadius: R.l, borderWidth: 1, borderColor: C.borde, overflow: 'hidden' },
-  separador: { height: 1, backgroundColor: C.separador, marginLeft: E.l },
-  fila: { flexDirection: 'row', alignItems: 'center', gap: E.m, paddingHorizontal: E.l, paddingVertical: E.l, minHeight: 56 },
-  filaIcono: {
-    width: 36,
-    height: 36,
+  aviso: {
+    flexDirection: 'row',
+    gap: E.m,
+    padding: E.l,
     borderRadius: R.m,
-    backgroundColor: C.violetaSuave,
+    borderWidth: N.bordeS,
+    borderColor: C.tinta,
+    alignItems: 'flex-start',
+  },
+  cargando: { paddingVertical: E.xxl, alignItems: 'center', gap: E.m },
+  lista: { ...neo(), overflow: 'hidden' },
+  separador: { height: 2, backgroundColor: C.separador },
+  fila: { flexDirection: 'row', alignItems: 'center', gap: E.m, paddingHorizontal: E.l, paddingVertical: E.l, minHeight: 52 },
+  filaIcono: {
+    width: 40,
+    height: 40,
+    borderRadius: R.s,
+    borderWidth: 2,
+    borderColor: C.tinta,
+    backgroundColor: C.lavanda,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -407,13 +475,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: E.s,
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: C.borde,
-    borderRadius: R.m,
-    paddingHorizontal: E.l,
+    minHeight: 44,
+    borderWidth: N.borde,
+    borderColor: C.tinta,
+    borderRadius: R.pill,
+    paddingHorizontal: E.l + 2,
     backgroundColor: C.superficie,
+    boxShadow: N.sombraS,
   },
-  buscadorInput: { flex: 1, fontSize: 15, color: C.texto, minHeight: 46 },
-  desplegableCab: { flexDirection: 'row', alignItems: 'center', gap: E.xs, alignSelf: 'flex-start', minHeight: 32 },
+  buscadorInput: { flex: 1, fontSize: 14, fontFamily: F.texto, color: C.texto, minHeight: 41 },
+  desplegableCab: { flexDirection: 'row', alignItems: 'center', gap: E.xs, alignSelf: 'flex-start', minHeight: 36 },
 });

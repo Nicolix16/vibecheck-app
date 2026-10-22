@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Boton, Encabezado, Estado, FilaLista, Lista, Pantalla } from '@/components/ui';
-import { C, E, R, T } from '@/constants/theme';
+import { C, E, F, neo, R, T } from '@/constants/theme';
 import { GUIAS, guiaPorId, textoParaVoz, type Guia } from '@/data/guias';
 import { LINEAS_RESPALDO } from '@/data/lineas-respaldo';
 import { detenerVoz, leerEnVoz } from '@/lib/accesibilidad';
@@ -24,7 +24,7 @@ export default function Guias() {
   if (guia) return <DetalleGuia guia={guia} onVolver={() => router.setParams({ id: '' })} />;
 
   return (
-    <Pantalla ancho={680}>
+    <Pantalla ancho={880}>
       <Encabezado titulo="Guías" subtitulo="Información para dar el primer paso con menos dudas. No son protocolos clínicos." />
       <Lista>
         {GUIAS.map((g) => (
@@ -46,7 +46,7 @@ function DetalleGuia({ guia, onVolver }: { guia: Guia; onVolver: () => void }) {
   }
 
   return (
-    <Pantalla ancho={680}>
+    <Pantalla ancho={880}>
       <View style={{ gap: E.l }}>
         <Boton texto="Todas las guías" icono="arrow-back" variante="fantasma" pequeno onPress={onVolver} style={{ alignSelf: 'flex-start', marginLeft: -E.m }} />
         <View style={{ gap: E.s }}>
@@ -126,19 +126,21 @@ function DetalleGuia({ guia, onVolver }: { guia: Guia; onVolver: () => void }) {
 
 const styles = StyleSheet.create({
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: E.s },
-  lectura: { gap: E.xl },
-  parrafo: { fontSize: 16, lineHeight: 26, color: C.texto },
+  lectura: { ...neo(), padding: E.xl, gap: E.xl },
+  parrafo: { fontSize: 15, lineHeight: 22, fontFamily: F.texto, color: C.texto },
   paso: { flexDirection: 'row', gap: E.m, alignItems: 'flex-start' },
   pasoNum: {
     width: 26,
     height: 26,
     borderRadius: R.pill,
-    backgroundColor: C.violetaSuave,
-    color: C.violeta,
+    backgroundColor: C.lavanda,
+    borderWidth: 2,
+    borderColor: C.tinta,
+    color: C.tinta,
     textAlign: 'center',
-    lineHeight: 26,
+    lineHeight: 18,
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: F.textoFuerte,
     overflow: 'hidden',
     marginTop: 0,
   },

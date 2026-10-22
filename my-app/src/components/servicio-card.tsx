@@ -1,7 +1,7 @@
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Boton, Estado, Etiqueta, Icono, type NombreIcono } from '@/components/ui';
-import { C, E, R, T } from '@/constants/theme';
+import { C, E, F, N, neo, R, T } from '@/constants/theme';
 import type { Categoria, EstadoVigencia, Servicio } from '@/lib/api';
 import { escribirWhatsApp, formatearFecha, formatearTelefono, llamar } from '@/lib/contacto';
 
@@ -56,13 +56,13 @@ export function ServicioCard({
     <View style={styles.tarjeta}>
       <View style={{ gap: E.xs }}>
         <View style={styles.filaTitulo}>
-          <Text style={[T.subtitulo, { flexShrink: 1 }]} accessibilityRole="header">
+          <Text style={[styles.nombre, { flexShrink: 1 }]} accessibilityRole="header">
             {s.nombre}
           </Text>
           {s.esDemo && <Etiqueta texto="Dato de prueba" />}
         </View>
-        <Text style={T.nota}>
-          {CATEGORIA[s.categoria]} · {s.entidad}
+        <Text style={[T.cuerpo, { fontSize: 14, color: C.textoSecundario }]}>
+          {CATEGORIA[s.categoria]} / {s.entidad}
         </Text>
       </View>
 
@@ -78,7 +78,7 @@ export function ServicioCard({
         )}
       </View>
 
-      {!compacto && <Text style={T.secundario}>{s.descripcion}</Text>}
+      {!compacto && <Text style={[T.cuerpo, { fontSize: 15, lineHeight: 21 }]}>{s.descripcion}</Text>}
 
       {motivos && motivos.length > 0 && (
         <View style={{ gap: E.xs }}>
@@ -133,7 +133,7 @@ export function ServicioCard({
       )}
 
       <View style={styles.pie}>
-        <Text style={[T.nota, { color: C.textoTenue, flex: 1, minWidth: 200 }]}>
+        <Text style={[T.nota, { color: C.textoSecundario, flex: 1, minWidth: 200 }]}>
           Fuente: {s.fuenteNombre}
           {s.fechaVerificacion ? ` · ${formatearFecha(s.fechaVerificacion)}` : ''}
           {s.fuenteUrl ? ' · ' : ''}
@@ -161,13 +161,14 @@ export function ServicioCard({
 
 const styles = StyleSheet.create({
   tarjeta: {
-    backgroundColor: C.superficie,
-    borderRadius: R.l,
-    borderWidth: 1,
-    borderColor: C.borde,
+    ...neo(C.superficie, N.sombraPila),
     padding: E.xl,
     gap: E.l,
+    marginRight: 7,
+    marginBottom: 7,
+    flexGrow: 1,
   },
+  nombre: { fontSize: 17, lineHeight: 23, fontFamily: F.titulo, color: C.tinta, letterSpacing: -0.3 },
   filaTitulo: { flexDirection: 'row', alignItems: 'center', gap: E.s, flexWrap: 'wrap' },
   meta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: E.l, rowGap: E.xs },
   motivo: { flexDirection: 'row', gap: E.s, alignItems: 'flex-start' },
@@ -177,19 +178,23 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     backgroundColor: C.neutroSuave,
     borderRadius: R.m,
+    borderWidth: 2,
+    borderColor: C.tinta,
+    borderStyle: 'dashed',
     padding: E.m,
   },
-  acciones: { flexDirection: 'row', gap: E.s, flexWrap: 'wrap' },
-  accion: { flexGrow: 1, minWidth: 150 },
+  acciones: { flexDirection: 'row', gap: E.m, flexWrap: 'wrap' },
+  accion: { flexGrow: 1, minWidth: 140 },
   pie: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: E.m,
     flexWrap: 'wrap',
-    borderTopWidth: 1,
+    borderTopWidth: 2,
     borderTopColor: C.separador,
     paddingTop: E.m,
+    marginTop: 'auto',
   },
-  enlaceFuente: { color: C.violeta, fontWeight: '600' },
+  enlaceFuente: { color: C.violeta, fontFamily: F.textoMedio },
   reportar: { flexDirection: 'row', alignItems: 'center', gap: E.xs, minHeight: 32 },
 });

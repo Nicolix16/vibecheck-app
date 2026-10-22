@@ -3,14 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 
-import { C, R } from '@/constants/theme';
+import { C, E, F, hundido, N, neo, R } from '@/constants/theme';
 
 export type AxolotlEmotionId =
   | 'feliz'
@@ -240,8 +239,8 @@ export default function AxolotlCompanion({ syncedMoodId, defaultUserName = 'Nico
     <View style={styles.card}>
       {/* Top Header */}
       <View style={styles.headerRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Compañero de Prevención</Text>
+        <View style={styles.saludo}>
+          <Text style={styles.kicker}>Compañero de Prevención</Text>
           {editingName ? (
             <View style={styles.nameEditRow}>
               <TextInput
@@ -257,10 +256,11 @@ export default function AxolotlCompanion({ syncedMoodId, defaultUserName = 'Nico
               </Pressable>
             </View>
           ) : (
-            <Pressable onPress={() => setEditingName(true)}>
-              <Text style={styles.subtitle}>
-                Hola, <Text style={styles.nameHighlight}>{cleanName}</Text> (cambiar nombre) · Cuida tu bienestar
+            <Pressable onPress={() => setEditingName(true)} accessibilityRole="button" accessibilityHint="Toca para cambiar tu nombre">
+              <Text style={styles.title}>
+                ¡Hola, {cleanName}! Cuida tu bienestar
               </Text>
+              <Text style={styles.subtitle}>(cambiar nombre)</Text>
             </Pressable>
           )}
         </View>
@@ -281,10 +281,7 @@ export default function AxolotlCompanion({ syncedMoodId, defaultUserName = 'Nico
 
       {/* Habitat Stage */}
       <View
-        style={[
-          styles.habitatStage,
-          { backgroundColor: currentEmotion.stageBg },
-        ]}>
+        style={styles.habitatStage}>
         <Animated.View
           style={[
             styles.spriteContainer,
@@ -316,7 +313,7 @@ export default function AxolotlCompanion({ syncedMoodId, defaultUserName = 'Nico
             <View
               style={[
                 styles.barFill,
-                { width: `${energy}%`, backgroundColor: '#38BDF8' },
+                { width: `${energy}%`, backgroundColor: C.menta },
               ]}
             />
           </View>
@@ -329,7 +326,7 @@ export default function AxolotlCompanion({ syncedMoodId, defaultUserName = 'Nico
             <View
               style={[
                 styles.barFill,
-                { width: `${calm}%`, backgroundColor: '#14B8A6' },
+                { width: `${calm}%`, backgroundColor: C.aqua },
               ]}
             />
           </View>
@@ -342,7 +339,7 @@ export default function AxolotlCompanion({ syncedMoodId, defaultUserName = 'Nico
             <View
               style={[
                 styles.barFill,
-                { width: `${selfCare}%`, backgroundColor: C.violeta },
+                { width: `${selfCare}%`, backgroundColor: '#A88FE3' },
               ]}
             />
           </View>
@@ -354,74 +351,31 @@ export default function AxolotlCompanion({ syncedMoodId, defaultUserName = 'Nico
       <View style={styles.careButtonsGrid}>
         <Pressable
           onPress={() => handleCareAction('nutrido', 5, 4, 12)}
-          style={styles.careBtn}>
+          style={({ pressed }) => [styles.careBtn, { backgroundColor: C.menta }, pressed && hundido]}>
           <Text style={styles.careBtnTitle}>Nutrir</Text>
           <Text style={styles.careBtnSub}>Manzana</Text>
         </Pressable>
 
         <Pressable
           onPress={() => handleCareAction('relajado', 4, 14, 5)}
-          style={styles.careBtn}>
+          style={({ pressed }) => [styles.careBtn, { backgroundColor: C.aqua }, pressed && hundido]}>
           <Text style={styles.careBtnTitle}>Respirar</Text>
           <Text style={styles.careBtnSub}>Calma</Text>
         </Pressable>
 
         <Pressable
           onPress={() => handleCareAction('durmiendo', 15, 6, 4)}
-          style={styles.careBtn}>
+          style={({ pressed }) => [styles.careBtn, { backgroundColor: C.celeste }, pressed && hundido]}>
           <Text style={styles.careBtnTitle}>Descansar</Text>
           <Text style={styles.careBtnSub}>Siesta</Text>
         </Pressable>
 
         <Pressable
           onPress={() => handleCareAction('emocionado', 8, 8, 8)}
-          style={styles.careBtn}>
+          style={({ pressed }) => [styles.careBtn, { backgroundColor: C.lavanda }, pressed && hundido]}>
           <Text style={styles.careBtnTitle}>Animar</Text>
           <Text style={styles.careBtnSub}>Motivación</Text>
         </Pressable>
-      </View>
-
-      {/* Selector of all 11 Emotions from the Sprite Sheet */}
-      <View style={styles.emotionsSelectorBlock}>
-        <Text style={styles.selectorLabel}>
-          ¿Cómo te sientes hoy? Elige una emoción para recibir un mensaje:
-        </Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.emotionChipsRow}>
-          {AXOLOTL_EMOTIONS.map((item) => {
-            const active = item.id === currentEmotionId;
-            return (
-              <Pressable
-                key={item.id}
-                onPress={() => {
-                  setCurrentEmotionId(item.id);
-                  triggerBounce();
-                }}
-                style={[
-                  styles.emotionChip,
-                  active && {
-                    backgroundColor: C.violetaSuave,
-                    borderColor: C.violeta,
-                  },
-                ]}>
-                <Image
-                  source={item.sprite}
-                  style={styles.miniSprite}
-                  contentFit="contain"
-                />
-                <Text
-                  style={[
-                    styles.emotionChipText,
-                    active && { color: C.violeta, fontWeight: '800' },
-                  ]}>
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
       </View>
     </View>
   );
@@ -429,197 +383,198 @@ export default function AxolotlCompanion({ syncedMoodId, defaultUserName = 'Nico
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: C.superficie,
-    borderRadius: R.l,
-    borderWidth: 1,
-    borderColor: C.borde,
-    padding: 18,
-    gap: 13,
+    ...neo(C.rosaHero),
+    // Si el contenedor es más alto que el contenido, la tarjeta lo llena (sin hueco debajo).
+    flexGrow: 1,
+    paddingHorizontal: E.xl,
+    paddingVertical: E.l,
+    gap: E.s + 2,
   },
   headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 10,
+    alignItems: 'center',
+    gap: E.xs + 2,
+  },
+  saludo: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    gap: 2,
+  },
+  kicker: {
+    color: C.tinta,
+    fontSize: 13,
+    fontFamily: F.textoFuerte,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    opacity: 0.75,
   },
   title: {
-    color: C.indigo,
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: -0.2,
+    color: C.tinta,
+    fontSize: 22,
+    lineHeight: 29,
+    fontFamily: F.titulo,
+    letterSpacing: -0.6,
+    textAlign: 'center',
   },
   subtitle: {
-    color: C.textoSecundario,
-    fontSize: 12,
+    color: C.tinta,
+    fontSize: 13,
+    fontFamily: F.textoMedio,
     marginTop: 2,
+    textAlign: 'center',
+    textDecorationLine: 'underline',
+    opacity: 0.8,
   },
   nameHighlight: {
-    color: C.violeta,
-    fontWeight: '700',
+    color: C.tinta,
+    fontFamily: F.textoFuerte,
+    textDecorationLine: 'underline',
   },
   nameEditRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 4,
+    gap: E.s,
+    marginTop: E.xs,
   },
   nameInput: {
-    borderWidth: 1,
-    borderColor: C.borde,
-    borderRadius: R.s,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    fontSize: 12,
+    ...neo(C.superficie, N.sombraS, R.s),
+    borderWidth: 2,
+    paddingHorizontal: E.s + 2,
+    paddingVertical: E.xs + 2,
+    fontSize: 15,
+    fontFamily: F.textoFuerte,
     color: C.texto,
-    backgroundColor: C.fondo,
-    minWidth: 110,
+    minWidth: 140,
   },
   nameSaveBtn: {
-    backgroundColor: C.violeta,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: R.s,
+    ...neo(C.violeta, N.sombraS, R.s),
+    borderWidth: 2,
+    paddingHorizontal: E.m,
+    paddingVertical: E.xs + 2,
   },
   nameSaveText: {
     color: C.textoInverso,
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 14,
+    fontFamily: F.textoFuerte,
   },
   emotionBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
+    ...neo(C.superficie, N.sombraS, R.m),
+    borderWidth: N.bordeS,
+    paddingHorizontal: E.m,
+    paddingVertical: E.xs + 2,
   },
   emotionBadgeText: {
-    fontSize: 11.5,
-    fontWeight: '800',
+    fontSize: 15,
+    fontFamily: F.textoFuerte,
   },
   habitatStage: {
+    // El alto sobrante se reparte aquí, con el ajolote y su burbuja centrados.
+    flexGrow: 1,
+    alignContent: 'center',
     borderRadius: R.l,
-    borderWidth: 1,
-    borderColor: C.borde,
-    padding: 14,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    paddingHorizontal: E.l,
+    paddingVertical: E.m,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 10,
+    justifyContent: 'center',
+    gap: E.xl,
   },
+  // Ajolote y burbuja con más protagonismo dentro de la tarjeta.
   spriteContainer: {
-    width: 130,
-    height: 118,
+    width: 200,
+    height: 178,
     alignItems: 'center',
     justifyContent: 'center',
   },
   spriteImage: {
-    width: 124,
-    height: 114,
+    width: 196,
+    height: 174,
   },
   speechBubble: {
-    width: '100%',
-    backgroundColor: C.superficie,
-    borderRadius: R.m,
-    borderWidth: 1,
-    borderColor: C.borde,
-    padding: 12,
-    gap: 6,
+    ...neo(C.superficie, N.sombraM, R.l),
+    borderWidth: N.bordeS,
+    flexBasis: 280,
+    flexGrow: 1,
+    maxWidth: 460,
+    paddingHorizontal: E.xl,
+    paddingVertical: E.l + 2,
+    gap: E.s + 2,
   },
   speechText: {
-    color: C.texto,
-    fontSize: 12.5,
-    fontWeight: '700',
-    lineHeight: 18,
+    color: C.tinta,
+    fontSize: 16,
+    fontFamily: F.textoFuerte,
+    lineHeight: 23,
+    textAlign: 'center',
   },
   preventionText: {
     color: C.exito,
-    fontSize: 11.5,
-    fontWeight: '600',
-    lineHeight: 16,
+    fontSize: 14,
+    fontFamily: F.textoFuerte,
+    lineHeight: 20,
+    textAlign: 'center',
   },
   statsSection: {
-    gap: 6,
+    gap: E.s,
   },
   statRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: E.m,
   },
   statLabel: {
-    width: 76,
-    color: C.textoSecundario,
-    fontSize: 11.5,
-    fontWeight: '600',
+    width: 92,
+    color: C.tinta,
+    fontSize: 14,
+    fontFamily: F.textoFuerte,
   },
   barTrack: {
     flex: 1,
-    height: 7,
-    backgroundColor: C.neutroSuave,
-    borderRadius: 4,
+    height: 16,
+    backgroundColor: C.superficie,
+    borderRadius: R.pill,
+    borderWidth: N.bordeS,
+    borderColor: C.tinta,
     overflow: 'hidden',
   },
   barFill: {
     height: '100%',
-    borderRadius: 4,
+    borderRightWidth: N.bordeS,
+    borderRightColor: C.tinta,
   },
   statValue: {
-    width: 34,
+    width: 44,
     textAlign: 'right',
-    color: C.texto,
-    fontSize: 11,
-    fontWeight: '700',
+    color: C.tinta,
+    fontSize: 14,
+    fontFamily: F.textoFuerte,
   },
   careButtonsGrid: {
     flexDirection: 'row',
-    gap: 8,
+    flexWrap: 'wrap',
+    gap: E.m,
   },
   careBtn: {
-    flex: 1,
-    backgroundColor: C.fondo,
-    borderWidth: 1,
-    borderColor: C.borde,
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 6,
+    ...neo(C.menta, N.sombraM, R.m),
+    flexGrow: 1,
+    flexBasis: '22%',
+    minWidth: 120,
+    minHeight: 46,
+    paddingVertical: E.s,
+    paddingHorizontal: E.s,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   careBtnTitle: {
-    color: C.violeta,
-    fontSize: 12,
-    fontWeight: '800',
+    color: C.tinta,
+    fontSize: 14,
+    fontFamily: F.textoFuerte,
   },
   careBtnSub: {
-    color: C.textoSecundario,
-    fontSize: 10,
+    color: C.tinta,
+    fontSize: 14,
+    fontFamily: F.textoMedio,
     marginTop: 1,
-  },
-  emotionsSelectorBlock: {
-    gap: 7,
-  },
-  selectorLabel: {
-    color: C.textoSecundario,
-    fontSize: 11.5,
-    fontWeight: '700',
-  },
-  emotionChipsRow: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingVertical: 2,
-  },
-  emotionChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: C.fondo,
-    borderWidth: 1,
-    borderColor: C.borde,
-    borderRadius: R.m,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  miniSprite: {
-    width: 24,
-    height: 24,
-  },
-  emotionChipText: {
-    color: C.textoSecundario,
-    fontSize: 11.5,
-    fontWeight: '600',
   },
 });

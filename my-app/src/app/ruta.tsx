@@ -4,8 +4,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ReporteModal } from '@/components/modales';
 import { ServicioCard } from '@/components/servicio-card';
-import { Aviso, Boton, Cargando, FilaLista, Icono, Lista, Pantalla, Seccion, type NombreIcono } from '@/components/ui';
-import { C, E, R, T } from '@/constants/theme';
+import { Aviso, Boton, Cargando, Encabezado, FilaLista, Icono, Lista, Pantalla, Seccion, useEsAncho, type NombreIcono } from '@/components/ui';
+import { C, E, F, hundido, N, neo, R, T } from '@/constants/theme';
 import { guiaPorId } from '@/data/guias';
 import { detenerVoz, leerEnVoz } from '@/lib/accesibilidad';
 import { api, type Canal, type Necesidad, type ParaQuien, type RutaResultado, type Servicio } from '@/lib/api';
@@ -53,6 +53,7 @@ export default function RutaScreen() {
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reportar, setReportar] = useState<Servicio | null>(null);
+  const columnas = useEsAncho(1100);
 
   const actual = PREGUNTAS[paso];
   const elegida = respuestas[paso];
@@ -166,84 +167,81 @@ export default function RutaScreen() {
   }
 
   return (
-    <Pantalla ancho={640}>
-      <View style={{ gap: E.m }}>
-        <View style={styles.progresoFila}>
-          {paso > 0 ? (
+    <Pantalla ancho={1040}>
+      <View style={[styles.marco, !columnas && { padding: E.l, gap: E.l }]}>
+        <Encabezado
+          titulo="Ruta de Orientación"
+          subtitulo="Un flujo guiado de 3 pasos para sugerirte las mejores opciones de apoyo para tu situación."
+          insignia={`Paso ${paso + 1} de ${PREGUNTAS.length}`}
+        />
+
+        <View style={{ gap: E.xs }}>
+          {paso > 0 && (
             <Pressable onPress={() => setPaso(paso - 1)} accessibilityRole="button" accessibilityLabel="Pregunta anterior" hitSlop={8} style={styles.atras}>
-              <Icono nombre="arrow-back" tam={18} color={C.textoSecundario} />
-              <Text style={T.notaFuerte}>Atrás</Text>
+              <Icono nombre="arrow-back" tam={18} color={C.texto} />
+              <Text style={[T.notaFuerte, { color: C.texto }]}>Atrás</Text>
             </Pressable>
-          ) : (
-            <View />
           )}
-          <Text style={T.notaFuerte} accessibilityLiveRegion="polite">
-            Paso {paso + 1} de {PREGUNTAS.length}
+          <Text style={[styles.pregunta, columnas && { fontSize: 22, lineHeight: 29 }]} accessibilityRole="header" accessibilityLiveRegion="polite">
+            {actual.pregunta}
           </Text>
+          <Text style={T.secundario}>{actual.ayuda}</Text>
         </View>
-        <View style={styles.barra} accessibilityElementsHidden>
-          {PREGUNTAS.map((_, i) => (
-            <View key={i} style={[styles.segmento, i <= paso && { backgroundColor: C.violeta }]} />
-          ))}
+
+        {error && <Aviso tono="error" texto={error} />}
+
+        <View style={[styles.opciones, columnas && styles.opcionesFila]} accessibilityRole="radiogroup">
+          {actual.opciones.map((o) => {
+            const sel = elegida === o.valor;
+            return (
+              <Pressable
+                key={o.valor}
+                onPress={() => elegir(o.valor)}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: sel }}
+                accessibilityLabel={`${o.titulo}. ${o.detalle}`}
+                style={({ pressed }) => [styles.opcion, columnas ? styles.opcionColumna : styles.opcionFila, sel && styles.opcionSel, pressed && hundido]}>
+                <Icono nombre={o.icono} tam={columnas ? 40 : 26} color={C.tinta} />
+                <View style={[{ gap: 2 }, columnas ? { alignItems: 'center' } : { flex: 1 }]}>
+                  <Text style={[styles.opcionTitulo, columnas && { textAlign: 'center', fontSize: 19, lineHeight: 23 }]}>{o.titulo}</Text>
+                  <Text style={[T.cuerpo, columnas && { textAlign: 'center', fontSize: 16 }]}>{o.detalle}</Text>
+                </View>
+                <View style={[styles.radio, sel && styles.radioSel]}>
+                  <View style={[styles.radioAro, sel && styles.radioAroSel]} />
+                </View>
+              </Pressable>
+            );
+          })}
         </View>
+
+        <Boton texto={ultimo ? 'Ver servicios sugeridos' : 'Continuar'} onPress={continuar} deshabilitado={!elegida} style={styles.continuar} />
       </View>
-
-      <View style={{ gap: E.s }}>
-        <Text style={T.titulo} accessibilityRole="header">
-          {actual.pregunta}
-        </Text>
-        <Text style={T.secundario}>{actual.ayuda}</Text>
-      </View>
-
-      {error && <Aviso tono="error" texto={error} />}
-
-      <View style={{ gap: E.m }} accessibilityRole="radiogroup">
-        {actual.opciones.map((o) => {
-          const sel = elegida === o.valor;
-          return (
-            <Pressable
-              key={o.valor}
-              onPress={() => elegir(o.valor)}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: sel }}
-              accessibilityLabel={`${o.titulo}. ${o.detalle}`}
-              style={({ pressed }) => [styles.opcion, sel && styles.opcionSel, pressed && !sel && { backgroundColor: C.fondo }]}>
-              <Icono nombre={o.icono} tam={22} color={sel ? C.violeta : C.textoSecundario} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={T.cuerpoFuerte}>{o.titulo}</Text>
-                <Text style={T.nota}>{o.detalle}</Text>
-              </View>
-              <View style={[styles.radio, sel && styles.radioSel]}>{sel && <View style={styles.radioPunto} />}</View>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <Boton texto={ultimo ? 'Ver servicios sugeridos' : 'Continuar'} onPress={continuar} deshabilitado={!elegida} />
     </Pantalla>
   );
 }
 
 const styles = StyleSheet.create({
-  progresoFila: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 32 },
-  atras: { flexDirection: 'row', alignItems: 'center', gap: E.xs },
-  barra: { flexDirection: 'row', gap: E.xs },
-  segmento: { flex: 1, height: 4, borderRadius: 2, backgroundColor: C.borde },
-  opcion: {
-    flexDirection: 'row',
+  marco: { ...neo(), padding: E.xl, gap: E.xl },
+  atras: { flexDirection: 'row', alignItems: 'center', gap: E.xs, alignSelf: 'flex-start', minHeight: 32 },
+  pregunta: { fontSize: 18, lineHeight: 24, fontFamily: F.titulo, color: C.violeta, letterSpacing: -0.4 },
+  opciones: { gap: E.l },
+  opcionesFila: { flexDirection: 'row', gap: E.xl },
+  opcion: { ...neo(C.superficie, N.sombraM) },
+  opcionFila: { flexDirection: 'row', alignItems: 'center', gap: E.l, padding: E.l, minHeight: 60 },
+  opcionColumna: { flex: 1, alignItems: 'center', justifyContent: 'space-between', gap: E.l, paddingHorizontal: E.l, paddingVertical: E.xl, minHeight: 180 },
+  opcionSel: { backgroundColor: C.menta },
+  opcionTitulo: { fontSize: 16, lineHeight: 20, fontFamily: F.titulo, color: C.tinta },
+  radio: {
+    ...neo(C.lavanda, N.sombraS, R.m),
+    borderWidth: N.bordeS,
+    width: 38,
+    height: 38,
     alignItems: 'center',
-    gap: E.l,
-    backgroundColor: C.superficie,
-    borderWidth: 1.5,
-    borderColor: C.borde,
-    borderRadius: R.l,
-    paddingHorizontal: E.l,
-    paddingVertical: E.l,
-    minHeight: 72,
+    justifyContent: 'center',
   },
-  opcionSel: { borderColor: C.violeta, backgroundColor: C.violetaSuave },
-  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' },
-  radioSel: { borderColor: C.violeta },
-  radioPunto: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.violeta },
+  radioSel: { backgroundColor: C.superficie },
+  radioAro: { width: 20, height: 20, borderRadius: 10, borderWidth: 2.5, borderColor: C.tinta, backgroundColor: C.superficie },
+  radioAroSel: { borderWidth: 8 },
+  continuar: { minHeight: 46, borderRadius: R.m },
   accionesResultado: { flexDirection: 'row', gap: E.xs, flexWrap: 'wrap', marginLeft: -E.m },
 });
