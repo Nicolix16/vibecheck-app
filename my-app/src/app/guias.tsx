@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { Ajo } from '@/components/ajo';
 import { Boton, Encabezado, Estado, FilaLista, Lista, Pantalla } from '@/components/ui';
 import { C, E, F, neo, R, T } from '@/constants/theme';
 import { GUIAS, guiaPorId, textoParaVoz, type Guia } from '@/data/guias';
@@ -64,6 +65,10 @@ function DetalleGuia({ guia, onVolver }: { guia: Guia; onVolver: () => void }) {
           <Boton texto="Escuchar" icono="volume-medium-outline" variante="fantasma" pequeno onPress={() => leerEnVoz(textoParaVoz(guia))} />
         </View>
       </View>
+
+      {guia.id === 'que-pasa-cuando-llamo' && (
+        <Ajo momento="explicando" mensaje="Llamar es más sencillo de lo que parece. Te cuento cómo funciona, paso a paso." />
+      )}
 
       <View style={styles.lectura}>
         {guia.secciones.map((s, i) => (

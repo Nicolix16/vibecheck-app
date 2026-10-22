@@ -12,6 +12,7 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 
+import { SPRITES_AJO, type MomentoAjo } from '@/components/ajo';
 import { GuionRompehielo, MitosRealidad } from '@/components/apoyo-chat';
 import { ServicioCard } from '@/components/servicio-card';
 import { Boton, BotonIcono, Chip, Enlace, estilosBase, FilaLista, Lista } from '@/components/ui';
@@ -163,6 +164,21 @@ export default function AsistenteScreen() {
   );
 }
 
+/** Expresión de Ajo según el tipo de respuesta (nunca según el ánimo de la persona). */
+function momentoAjo(r: RespuestaAsistente): MomentoAjo {
+  if (r === SIN_CONEXION) return 'sinConexion';
+  switch (r.intencion) {
+    case 'BuscarServicio':
+      return r.recomendaciones.length > 0 ? 'encontrado' : 'cuidado';
+    case 'NoEntendido':
+      return 'pensando';
+    case 'Saludo':
+      return 'saludo';
+    default:
+      return 'explicando';
+  }
+}
+
 function RespuestaVista({ r, onGuia }: { r: RespuestaAsistente; onGuia: (id: string) => void }) {
   // Línea a la que se envía el guion: la primera verificada con WhatsApp (o la copia local con la misma fuente).
   const lineaWhatsApp =
@@ -172,7 +188,7 @@ function RespuestaVista({ r, onGuia }: { r: RespuestaAsistente; onGuia: (id: str
     <View style={styles.respuesta}>
       <View style={styles.filaBot}>
         <View style={styles.avatar}>
-          <Image source={require('@/assets/images/axolotl/feliz.png')} style={styles.avatarImg} contentFit="contain" />
+          <Image source={SPRITES_AJO[momentoAjo(r)]} style={styles.avatarImg} contentFit="contain" accessibilityLabel="Ajo" />
         </View>
         <View style={styles.burbujaBot}>
           <Text style={T.cuerpo}>{r.texto}</Text>

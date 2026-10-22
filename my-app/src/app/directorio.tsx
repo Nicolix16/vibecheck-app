@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { Ajo } from '@/components/ajo';
 import { GuionRompehielo } from '@/components/apoyo-chat';
 import { ReporteModal } from '@/components/modales';
 import { ServicioCard, VIGENCIA } from '@/components/servicio-card';
@@ -107,9 +108,10 @@ export default function Directorio() {
       </View>
 
       {guardadoEn && (
-        <Aviso
-          tono="desconexion"
-          texto={`Sin conexión. Mostramos la copia guardada el ${formatearFecha(guardadoEn)}; puede estar desactualizada.`}
+        <Ajo
+          momento="sinConexion"
+          tam="s"
+          mensaje={`Sin conexión. Te muestro la copia guardada el ${formatearFecha(guardadoEn)}; puede estar desactualizada. Las líneas 24/7 de «Ayuda ya» siguen disponibles.`}
         />
       )}
       {error && <Aviso tono="error" texto={error} accion={<Boton texto="Reintentar" variante="secundario" pequeno onPress={cargar} style={{ alignSelf: 'flex-start' }} />} />}
@@ -122,6 +124,9 @@ export default function Directorio() {
               ? 'No hay servicios con esos filtros.'
               : `${filtrados.length} ${filtrados.length === 1 ? 'servicio' : 'servicios'}`}
           </Text>
+          {filtrados.length === 0 && (
+            <Ajo momento="pensando" tam="s" mensaje="No encontré servicios con esos filtros. Prueba quitando alguno o busca con otras palabras." />
+          )}
           <View style={[styles.grid, dosColumnas && styles.gridDos]}>
             {filtrados.map((s) => (
               <View key={s.id} style={dosColumnas ? styles.celda : undefined}>

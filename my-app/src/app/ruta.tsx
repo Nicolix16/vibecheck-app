@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Ajo } from '@/components/ajo';
 import { ReporteModal } from '@/components/modales';
 import { ServicioCard } from '@/components/servicio-card';
 import { Aviso, Boton, Cargando, Encabezado, FilaLista, Icono, Lista, Pantalla, Seccion, useEsAncho, type NombreIcono } from '@/components/ui';
@@ -43,6 +44,13 @@ const PREGUNTAS: { pregunta: string; ayuda: string; opciones: Opcion[] }[] = [
       { valor: 'Cualquiera', titulo: 'Me da igual', detalle: 'Lo que esté disponible', icono: 'shuffle-outline' },
     ],
   },
+];
+
+/** Lo que dice Ajo en cada paso: describe la búsqueda, nunca a la persona. */
+const MENSAJES_AJO = [
+  'Pensemos juntos a dónde ir. Estas preguntas solo sirven para elegir el servicio, no para evaluarte.',
+  'Elige lo que más se acerque a lo que buscas. No hay respuestas buenas ni malas.',
+  'Último paso. Si no hay opciones por ese canal, te muestro otras.',
 ];
 
 export default function RutaScreen() {
@@ -99,7 +107,8 @@ export default function RutaScreen() {
   if (cargando) {
     return (
       <Pantalla ancho={640}>
-        <Cargando texto="Buscando servicios verificados…" />
+        <Ajo momento="pensando" mensaje="Buscando servicios verificados para ti…" />
+        <Cargando texto="" />
       </Pantalla>
     );
   }
@@ -119,6 +128,12 @@ export default function RutaScreen() {
             <Boton texto="Volver a empezar" icono="refresh" variante="fantasma" pequeno onPress={reiniciar} />
           </View>
         </View>
+
+        {resultado.recomendaciones.length > 0 ? (
+          <Ajo momento="encontrado" mensaje={`Encontré ${resultado.recomendaciones.length === 1 ? 'esta opción verificada' : `estas ${resultado.recomendaciones.length} opciones verificadas`}. Te cuento por qué te sirve cada una.`} />
+        ) : (
+          <Ajo momento="cuidado" mensaje="No encontré un servicio verificado que coincida ahora. Las líneas de abajo atienden 24/7." />
+        )}
 
         {resultado.aviso && <Aviso tono="alerta" texto={resultado.aviso} />}
 
@@ -174,6 +189,8 @@ export default function RutaScreen() {
           subtitulo="Un flujo guiado de 3 pasos para sugerirte las mejores opciones de apoyo para tu situación."
           insignia={`Paso ${paso + 1} de ${PREGUNTAS.length}`}
         />
+
+        <Ajo momento="pensando" tam="s" mensaje={MENSAJES_AJO[paso]} />
 
         <View style={{ gap: E.xs }}>
           {paso > 0 && (

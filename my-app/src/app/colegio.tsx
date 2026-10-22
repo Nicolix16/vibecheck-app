@@ -18,6 +18,7 @@ import {
   estilosBase,
   useEsAncho,
 } from '@/components/ui';
+import { Ajo } from '@/components/ajo';
 import { C, E, F, R, T } from '@/constants/theme';
 import { almacen } from '@/lib/almacen';
 import { api, type Institucion } from '@/lib/api';
@@ -147,6 +148,11 @@ export default function Colegio() {
           </Seccion>
 
           <Seccion titulo="Para la institución">
+            <Ajo
+              momento="colegio"
+              tam="s"
+              mensaje="¡Pon este QR en tu cartelera! Lleva a tus estudiantes a sus actividades y al directorio verificado."
+            />
             <View style={[styles.columnas, amplio && { flexDirection: 'row' }]}>
               <Tarjeta style={[styles.qrTarjeta, amplio && { width: 260 }]}>
                 <Image

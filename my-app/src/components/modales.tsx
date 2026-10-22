@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { Ajo } from '@/components/ajo';
 import { Aviso, Boton, BotonIcono, Chip, estilosBase, FilaLista, Lista } from '@/components/ui';
 import { C, E, R, T } from '@/constants/theme';
 import { LINEAS_RESPALDO } from '@/data/lineas-respaldo';
@@ -139,7 +140,8 @@ function FormularioReporte({
   if (listo) {
     return (
       <>
-        <Aviso texto="Gracias. Tu reporte llegó al equipo verificador. No guardamos ningún dato tuyo." />
+        <Ajo momento="gracias" mensaje="¡Gracias! Tu reporte ya llegó al equipo verificador. Así el directorio se mantiene confiable." />
+        <Text style={T.nota}>No guardamos ningún dato tuyo.</Text>
         <Boton texto="Cerrar" onPress={onCerrar} />
       </>
     );
