@@ -26,6 +26,7 @@ import { formatearTelefono } from '@/lib/contacto';
 const CLAVE_SESION = 'vc.inst.sesion';
 const HORARIOS = ['L-V 08:00-17:00', 'L-V 07:00-19:00', 'L-S 08:00-12:00', '24/7'];
 const DIAS = [
+  { texto: 'Hoy', dias: 0 },
   { texto: 'Mañana', dias: 1 },
   { texto: 'En 3 días', dias: 3 },
   { texto: 'En una semana', dias: 7 },
@@ -547,22 +548,39 @@ function Lineas({ datos, token, onCambio }: { datos: Institucion; token: string;
   );
 }
 
+/** Fecha dentro de `dias` días a la hora "HH:mm", en hora local y sin zona (como la guarda el servidor). */
+function fechaLocal(dias: number, hhmm: string) {
+  const [h, m] = hhmm.trim().split(':').map(Number);
+  const d = new Date();
+  d.setDate(d.getDate() + dias);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(h)}:${p(m)}:00`;
+}
+
 function Actividades({ datos, token, onCambio }: { datos: Institucion; token: string; onCambio: () => void }) {
   const [titulo, setTitulo] = useState('');
   const [lugar, setLugar] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [dias, setDias] = useState(1);
+  const [inicio, setInicio] = useState('15:00');
+  const [fin, setFin] = useState('17:00');
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
   async function crear() {
+    const hhmm = /^([01]?\d|2[0-3]):([0-5]\d)$/;
+    if (!hhmm.test(inicio.trim()) || !hhmm.test(fin.trim())) {
+      setError('Escribe las horas como 15:00 o 9:30 (formato 24 horas).');
+      return;
+    }
+    if (fechaLocal(dias, fin) <= fechaLocal(dias, inicio)) {
+      setError('La hora de fin debe ser posterior a la de inicio.');
+      return;
+    }
     setEnviando(true);
     setError(null);
     try {
-      const fecha = new Date();
-      fecha.setDate(fecha.getDate() + dias);
-      fecha.setHours(15, 0, 0, 0);
-      await api.inst.crearActividad(token, { titulo, descripcion, lugar, fecha: fecha.toISOString() });
+      await api.inst.crearActividad(token, { titulo, descripcion, lugar, fecha: fechaLocal(dias, inicio), fechaFin: fechaLocal(dias, fin) });
       setTitulo('');
       setLugar('');
       setDescripcion('');
@@ -608,13 +626,22 @@ function Actividades({ datos, token, onCambio }: { datos: Institucion; token: st
         </View>
         <Campo etiqueta="Descripción (opcional)" value={descripcion} onChangeText={setDescripcion} />
         <View style={{ gap: E.s }}>
-          <Text style={[T.notaFuerte, { color: C.texto }]}>Cuándo (3:00 p. m.)</Text>
+          <Text style={[T.notaFuerte, { color: C.texto }]}>Cuándo</Text>
           <View style={styles.chips}>
             {DIAS.map((d) => (
               <Chip key={d.dias} texto={d.texto} activo={dias === d.dias} onPress={() => setDias(d.dias)} />
             ))}
           </View>
         </View>
+        <View style={styles.campos}>
+          <View style={styles.campo}>
+            <Campo etiqueta="Hora de inicio" value={inicio} onChangeText={setInicio} placeholder="15:00" />
+          </View>
+          <View style={styles.campo}>
+            <Campo etiqueta="Hora de fin" value={fin} onChangeText={setFin} placeholder="17:00" />
+          </View>
+        </View>
+        <Text style={T.nota}>La tarjeta aparece al instante en la app de tus estudiantes y se oculta sola 10 minutos después de la hora de fin.</Text>
         {error && <Aviso tono="error" texto={error} />}
         <Boton texto="Publicar actividad" icono="add" onPress={crear} cargando={enviando} deshabilitado={!titulo.trim() || !lugar.trim()} style={{ alignSelf: 'flex-start' }} />
       </Tarjeta>

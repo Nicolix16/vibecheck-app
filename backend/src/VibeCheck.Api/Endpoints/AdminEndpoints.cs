@@ -17,7 +17,7 @@ public record Verificacion(
     bool ResolverReportes = true);
 
 public record Resolucion(EstadoReporte Estado, string? Nota);
-public record NuevaActividad(string Titulo, string Descripcion, DateTime Fecha, string Lugar);
+public record NuevaActividad(string Titulo, string Descripcion, DateTime Fecha, string Lugar, DateTime? FechaFin = null);
 public record ServicioMetrica(int ServicioId, string Nombre, int Llamadas, int WhatsApps);
 public record Metricas(
     int Dias,
@@ -161,12 +161,13 @@ public static class AdminEndpoints
                 Titulo = req.Titulo.Trim(),
                 Descripcion = req.Descripcion.Trim(),
                 Fecha = req.Fecha,
+                FechaFin = req.FechaFin,
                 Lugar = req.Lugar.Trim(),
             };
             db.Actividades.Add(act);
             await db.SaveChangesAsync();
             return Results.Created($"/api/instituciones/{inst.Codigo}",
-                new ActividadDto(act.Id, act.Titulo, act.Descripcion, act.Fecha, act.Lugar, act.EsDemo));
+                new ActividadDto(act.Id, act.Titulo, act.Descripcion, act.Fecha, act.Lugar, act.EsDemo, act.FechaFin));
         });
     }
 }

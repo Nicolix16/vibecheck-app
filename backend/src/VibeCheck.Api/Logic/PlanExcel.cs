@@ -10,7 +10,7 @@ public static class PlanExcel
     public const string TipoContenido = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private static readonly string[] Columnas =
-        ["Actividad", "Categoría", "Días", "Hora inicio", "Hora fin", "Lugar", "Descripción", "Inscripción", "Cupos"];
+        ["Actividad", "Categoría", "Días", "Hora inicio", "Hora fin", "Lugar", "Descripción", "Inscripción", "Cupos", "Imagen"];
 
     private static readonly string[] Obligatorias = ["actividad", "categoria", "dias", "hora inicio", "hora fin", "lugar"];
 
@@ -35,7 +35,7 @@ public static class PlanExcel
             celda.Style.Fill.BackgroundColor = c < 6 ? XLColor.FromHtml("#B8A6E3") : XLColor.FromHtml("#E2D8FA");
         }
         for (var f = 0; f < Ejemplos.Length; f++)
-            for (var c = 0; c < Columnas.Length; c++)
+            for (var c = 0; c < Ejemplos[f].Length; c++)
                 plan.Cell(f + 2, c + 1).Value = Ejemplos[f][c];
 
         plan.SheetView.FreezeRows(1);
@@ -46,6 +46,7 @@ public static class PlanExcel
         plan.Column(7).Width = 40;
         plan.Column(8).Width = 36;
         plan.Column(9).Width = 8;
+        plan.Column(10).Width = 22;
 
         // Lista desplegable de categorías (se permite escribir otra).
         var listas = libro.AddWorksheet("Listas");
@@ -68,6 +69,7 @@ public static class PlanExcel
             "4. Categoría: elige una de la lista o escribe otra (por ejemplo «Idiomas»).",
             "5. Puedes borrar o reemplazar las filas de ejemplo.",
             "6. No escribas datos personales (nombres de estudiantes, celulares personales).",
+            "7. Imagen (opcional): inserta una foto en la fila de la actividad (Insertar → Imágenes, «Colocar en la celda» o sobre la celda). PNG, JPG, GIF o WEBP, hasta 2 MB.",
             "",
             "Al cargar el archivo verás una vista previa con los errores de cada fila antes de publicar.",
             "Publicar reemplaza el plan anterior completo.",
@@ -86,6 +88,9 @@ public static class PlanExcel
     /// <summary>Lee la hoja «Plan» (o la primera). Lanza FormatException si el archivo no tiene las columnas esperadas.</summary>
     public static List<FilaPlan> Leer(Stream archivo)
     {
+        // Copia en memoria (seekable) y compatible con los Excel exportados desde Google Sheets.
+        archivo = ImagenesExcel.CorregirIdsDibujos(archivo);
+
         XLWorkbook libro;
         try { libro = new XLWorkbook(archivo); }
         catch (Exception) { throw new FormatException("El archivo no es un Excel válido (.xlsx). Descarga la plantilla y vuelve a intentarlo."); }
@@ -103,6 +108,7 @@ public static class PlanExcel
             if (faltan.Count > 0)
                 throw new FormatException($"Faltan columnas en la hoja «{hoja.Name}»: {string.Join(", ", faltan)}. Usa la plantilla.");
 
+            var imagenes = ImagenesExcel.PorFila(hoja, archivo);
             var filas = new List<FilaPlan>();
             var ultima = hoja.LastRowUsed()?.RowNumber() ?? 1;
             for (var r = 2; r <= ultima; r++)
@@ -112,7 +118,7 @@ public static class PlanExcel
 
                 var fila = new FilaPlan(r, Valor("actividad"), Valor("categoria"), Valor("dias"),
                     Valor("hora inicio", true), Valor("hora fin", true), Valor("lugar"),
-                    Valor("descripcion"), Valor("inscripcion"), Valor("cupos"));
+                    Valor("descripcion"), Valor("inscripcion"), Valor("cupos"), imagenes.GetValueOrDefault(r));
 
                 if (new[] { fila.Actividad, fila.Categoria, fila.Dias, fila.HoraInicio, fila.HoraFin, fila.Lugar }
                     .All(string.IsNullOrWhiteSpace)) continue; // fila vacía

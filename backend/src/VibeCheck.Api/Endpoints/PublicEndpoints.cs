@@ -11,7 +11,7 @@ namespace VibeCheck.Api.Endpoints;
 public record NuevoReporte(int ServicioId, TipoReporte Tipo, string? Comentario);
 public record MensajeAsistente(string? Mensaje);
 public record NuevoEvento(TipoEvento Tipo, int? ServicioId, string? InstitucionCodigo);
-public record ActividadDto(int Id, string Titulo, string Descripcion, DateTime Fecha, string Lugar, bool EsDemo);
+public record ActividadDto(int Id, string Titulo, string Descripcion, DateTime Fecha, string Lugar, bool EsDemo, DateTime? FechaFin = null);
 public record InstitucionDto(
     string Codigo,
     string Nombre,
@@ -33,7 +33,8 @@ public record OfertaDto(
     string? Inscripcion,
     int? Cupos,
     bool HayHoy,
-    bool EnCurso);
+    bool EnCurso,
+    string? ImagenUrl = null);
 public record NuevaSugerencia(string Texto, string? InstitucionCodigo, string? Origen);
 public record ReporteDto(int Id, int ServicioId, string Servicio, TipoReporte Tipo, string? Comentario, DateTime CreadoEn, EstadoReporte Estado);
 
@@ -141,6 +142,13 @@ public static class PublicEndpoints
             return Results.Ok(await Plan(db, reloj, id.Value));
         });
 
+        api.MapGet("/ofertas/{id:int}/imagen", async (int id, AppDb db) =>
+            await db.Ofertas.Where(o => o.Id == id && o.Imagen != null)
+                    .Select(o => new { o.Imagen, o.ImagenTipo })
+                    .FirstOrDefaultAsync() is { } img
+                ? Results.File(img.Imagen!, img.ImagenTipo ?? "application/octet-stream")
+                : Results.NotFound());
+
         api.MapGet("/plan/plantilla", () =>
             Results.File(PlanExcel.GenerarPlantilla(), PlanExcel.TipoContenido, "plantilla-plan-bienestar.xlsx"));
 
@@ -223,12 +231,16 @@ public static class PublicEndpoints
     public static async Task<List<OfertaDto>> Plan(AppDb db, TimeProvider reloj, int institucionId)
     {
         var ahora = HoraColombia.Ahora(reloj);
-        var ofertas = await db.Ofertas.Where(o => o.InstitucionId == institucionId).AsNoTracking().ToListAsync();
+        // Sin traer los bytes de las imágenes: solo se indica dónde pedirlas.
+        var ofertas = await db.Ofertas.Where(o => o.InstitucionId == institucionId)
+            .Select(o => new { o.Id, o.Nombre, o.Categoria, o.Horario, o.Lugar, o.Descripcion, o.Inscripcion, o.Cupos, o.Orden, ConImagen = o.Imagen != null })
+            .ToListAsync();
         return ofertas
             .OrderBy(o => o.Categoria)
             .ThenBy(o => o.Orden)
             .Select(o => new OfertaDto(o.Id, o.Nombre, o.Categoria, o.Horario, PlanBienestar.TextoHorario(o.Horario), o.Lugar,
-                o.Descripcion, o.Inscripcion, o.Cupos, PlanBienestar.HayHoy(o.Horario, ahora), Horario.EstaAbierto(o.Horario, ahora)))
+                o.Descripcion, o.Inscripcion, o.Cupos, PlanBienestar.HayHoy(o.Horario, ahora), Horario.EstaAbierto(o.Horario, ahora),
+                o.ConImagen ? $"/api/ofertas/{o.Id}/imagen" : null))
             .ToList();
     }
 
@@ -244,16 +256,16 @@ public static class PublicEndpoints
         bool soloFuturas = true,
         string? baseApiUrl = null)
     {
-        var hoy = HoraColombia.Ahora(reloj).Date;
+        var ahora = HoraColombia.Ahora(reloj);
         var inst = await db.Instituciones
             .Include(i => i.Actividades)
             .FirstOrDefaultAsync(i => i.Codigo == codigo.Trim().ToUpper());
         if (inst is null) return null;
 
         var actividades = inst.Actividades
-            .Where(a => !soloFuturas || a.Fecha >= hoy)
+            .Where(a => !soloFuturas || VigenciaActividad.Visible(a.Fecha, a.FechaFin, ahora))
             .OrderBy(a => a.Fecha)
-            .Select(a => new ActividadDto(a.Id, a.Titulo, a.Descripcion, a.Fecha, a.Lugar, a.EsDemo))
+            .Select(a => new ActividadDto(a.Id, a.Titulo, a.Descripcion, a.Fecha, a.Lugar, a.EsDemo, a.FechaFin))
             .ToList();
         var servicios = (await ServiciosVista(db, reloj, inst.Id))
             .Where(s => s.InstitucionId == inst.Id)
