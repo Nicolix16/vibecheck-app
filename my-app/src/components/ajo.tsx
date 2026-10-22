@@ -2,6 +2,9 @@ import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import Reanimated from 'react-native-reanimated';
+
+import { entrada, useFlotar } from '@/components/animacion';
 import { C, E, F, N, neo, R } from '@/constants/theme';
 
 /**
@@ -65,6 +68,7 @@ export function Ajo({
   // useState (no useRef) para poder leer el valor animado durante el render.
   const [rebote] = useState(() => new Animated.Value(1));
   const lado = TAMANOS[tam];
+  const flotar = useFlotar(tam === 's' ? 3 : 5);
 
   function tocar() {
     Animated.sequence([
@@ -82,15 +86,22 @@ export function Ajo({
         onPress={tocar}
         accessibilityRole={datosAlTocar ? 'button' : 'image'}
         accessibilityLabel={datosAlTocar ? 'Ajo, el guía de VibeCheck. Toca para ver un dato sobre la app' : 'Ajo, el guía de VibeCheck'}>
-        <Animated.View style={{ transform: [{ scale: rebote }] }}>
-          <Image source={SPRITES_AJO[momento]} style={{ width: lado, height: lado * 0.9 }} contentFit="contain" />
-        </Animated.View>
+        <Reanimated.View style={flotar}>
+          <Animated.View style={{ transform: [{ scale: rebote }] }}>
+            {/* key: al cambiar de momento, la nueva expresión entra con un pequeño zoom */}
+            <Reanimated.View key={momento} entering={entrada('zoom', 0, 260)}>
+              <Image source={SPRITES_AJO[momento]} style={{ width: lado, height: lado * 0.9 }} contentFit="contain" />
+            </Reanimated.View>
+          </Animated.View>
+        </Reanimated.View>
       </Pressable>
-      <View style={[styles.globo, { backgroundColor: fondoGlobo }]} accessibilityLiveRegion="polite">
-        <Text style={[styles.texto, tam === 's' && styles.textoS]}>{texto}</Text>
+      <Reanimated.View entering={entrada('izquierda', 1, 320)} style={[styles.globo, { backgroundColor: fondoGlobo }]} accessibilityLiveRegion="polite">
+        <Reanimated.Text key={texto} entering={entrada('suave', 0, 260)} style={[styles.texto, tam === 's' && styles.textoS]}>
+          {texto}
+        </Reanimated.Text>
         {datosAlTocar && dato === null && <Text style={styles.pista}>Tócame para ver cómo funciona la app</Text>}
         {children}
-      </View>
+      </Reanimated.View>
     </View>
   );
 }

@@ -14,6 +14,9 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import Animated from 'react-native-reanimated';
+
+import { entrada, salida } from '@/components/animacion';
 import { BP, C, E, F, hundido, N, neo, R, T } from '@/constants/theme';
 
 export type NombreIcono = ComponentProps<typeof Ionicons>['name'];
@@ -33,8 +36,19 @@ export function Pantalla({ children, ancho = 760, pie = true }: { children: Reac
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={[styles.scrollContenido, amplio && styles.scrollAmplio]}>
       <View style={[styles.columna, amplio && { gap: E.xl + 4 }, { maxWidth: ancho }]}>
-        {children}
-        {pie && <PieLimites />}
+        {/* Cada bloque de la pantalla entra escalonado, de arriba hacia abajo. */}
+        {Children.toArray(children)
+          .filter(Boolean)
+          .map((c, i) => (
+            <Animated.View key={i} entering={entrada('abajo', i)}>
+              {c}
+            </Animated.View>
+          ))}
+        {pie && (
+          <Animated.View entering={entrada('suave', 4)}>
+            <PieLimites />
+          </Animated.View>
+        )}
       </View>
     </ScrollView>
   );
@@ -248,13 +262,13 @@ const TONOS: Record<TonoAviso, { fondo: string; texto: string; icono: NombreIcon
 export function Aviso({ texto, tono = 'info', accion }: { texto: string; tono?: TonoAviso; accion?: ReactNode }) {
   const t = TONOS[tono];
   return (
-    <View style={[styles.aviso, { backgroundColor: t.fondo }]} accessibilityRole="alert">
+    <Animated.View entering={entrada('zoom', 0, 260)} style={[styles.aviso, { backgroundColor: t.fondo }]} accessibilityRole="alert">
       <Icono nombre={t.icono} color={t.texto} />
       <View style={{ flex: 1, gap: E.s }}>
         <Text style={[T.cuerpo, { color: t.texto }]}>{texto}</Text>
         {accion}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -351,7 +365,11 @@ export function Desplegable({ titulo, children, inicial = false }: { titulo: str
         <Text style={[T.cuerpoFuerte, { flexShrink: 1 }]}>{titulo}</Text>
         <Icono nombre={abierto ? 'chevron-up' : 'chevron-down'} tam={18} color={C.texto} />
       </Pressable>
-      {abierto && <View style={{ paddingTop: E.s }}>{children}</View>}
+      {abierto && (
+        <Animated.View entering={entrada('abajo', 0, 240)} exiting={salida} style={{ paddingTop: E.s }}>
+          {children}
+        </Animated.View>
+      )}
     </View>
   );
 }

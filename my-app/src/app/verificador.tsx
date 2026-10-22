@@ -2,6 +2,9 @@ import { HubConnectionBuilder, LogLevel, type HubConnection } from '@microsoft/s
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import Animated from 'react-native-reanimated';
+
+import { entrada, Latido, salida } from '@/components/animacion';
 import { EstadoVigenciaVista } from '@/components/servicio-card';
 import { Aviso, Boton, Campo, Desplegable, Encabezado, Estado, Etiqueta, Pantalla, Seccion, useEsAncho } from '@/components/ui';
 import { C, E, F, R, T } from '@/constants/theme';
@@ -96,14 +99,20 @@ export default function Verificador() {
         subtitulo="Reportes recibidos → verificación con fuente oficial → dato actualizado."
         accion={
           enVivo ? (
-            <Estado icono="radio-button-on" texto="En vivo" color={C.exito} />
+            <Latido>
+              <Estado icono="radio-button-on" texto="En vivo" color={C.exito} />
+            </Latido>
           ) : (
             <Estado icono="sync" texto="Reconectando…" color={C.alerta} />
           )
         }
       />
 
-      {nuevo && <Aviso tono="alerta" texto={`Nuevo reporte: «${TIPO_TEXTO[nuevo.tipo]}» en ${nuevo.servicio}.`} />}
+      {nuevo && (
+        <Animated.View key={nuevo.id} entering={entrada('arriba', 0, 300)} exiting={salida}>
+          <Aviso tono="alerta" texto={`Nuevo reporte: «${TIPO_TEXTO[nuevo.tipo]}» en ${nuevo.servicio}.`} />
+        </Animated.View>
+      )}
 
       {metricas && (
         <View style={{ gap: E.s }}>
@@ -138,7 +147,11 @@ export default function Verificador() {
               </View>
             )}
             {reportes.map((r, i) => (
-              <View key={r.id} style={[styles.fila, i > 0 && styles.filaBorde, !amplio && styles.filaApilada]}>
+              <Animated.View
+                key={r.id}
+                entering={entrada('derecha', i, 320)}
+                exiting={salida}
+                style={[styles.fila, i > 0 && styles.filaBorde, !amplio && styles.filaApilada]}>
                 <Text style={[T.cuerpoFuerte, amplio && { flex: 2 }]}>{r.servicio}</Text>
                 <Text style={[T.cuerpo, amplio && { flex: 1.4 }]}>{TIPO_TEXTO[r.tipo]}</Text>
                 <Text style={[T.secundario, amplio && { flex: 2 }]}>{r.comentario ? `“${r.comentario}”` : '—'}</Text>
@@ -151,7 +164,7 @@ export default function Verificador() {
                     onPress={() => api.admin.resolver(clave, r.id, 'Descartado', 'Revisado: el dato es correcto').then(() => refrescar(clave))}
                   />
                 </View>
-              </View>
+              </Animated.View>
             ))}
           </View>
         )}
@@ -244,7 +257,7 @@ function FilaServicio({
         </View>
       </View>
       {abierto && (
-        <View style={styles.formulario}>
+        <Animated.View entering={entrada('abajo', 0, 240)} exiting={salida} style={styles.formulario}>
           <Text style={T.nota}>Fuente actual: {s.fuenteNombre}. Al guardar, la fecha de verificación será hoy.</Text>
           <View style={styles.campos}>
             <View style={styles.campo}>
@@ -271,7 +284,7 @@ function FilaServicio({
             deshabilitado={!verificadoPor || !fuente}
             style={{ alignSelf: 'flex-start' }}
           />
-        </View>
+        </Animated.View>
       )}
     </Fragment>
   );

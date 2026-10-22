@@ -32,7 +32,7 @@ public record RespuestaAsistente(
     bool MostrarMitos = false);
 
 /// <summary>
-/// VibeBot: "Primer Validador Emocional" (ver redefinicion_vibecheck.md, Pilar B).
+/// Ajo (asistente de VibeCheck): puente hacia líneas humanas verificadas (ver redefinicion_vibecheck.md, Pilar B).
 /// NO es un chatbot conversacional, ni terapeuta, ni usa IA generativa.
 /// Clasifica el mensaje por palabras clave y responde SOLO con textos fijos y
 /// servicios verificados del directorio. Su único objetivo es:
@@ -58,29 +58,29 @@ public static class Asistente
     public static readonly IReadOnlyList<string> SugerenciasBase = [PillPena, PillWhatsApp, PillColapsado, PillEmergencia];
 
     public const string TextoBienvenida =
-        "Hola, soy VibeBot. No soy una persona ni un profesional de salud, y no guardo lo que escribes. " +
+        "Hola, soy Ajo, el asistente automático de VibeCheck. No soy una persona ni un profesional de salud, y no guardo lo que escribes. " +
         "Estoy para recordarte que pedir ayuda no da pena y para conectarte en un toque con alguien que sí puede escucharte. " +
-        "¿Cómo te sientes o qué necesitas?";
+        "¿Qué necesitas encontrar?";
 
     /// <summary>Paso 1 (empatía + desmitificación) del flujo emocional. Texto fijo: no evalúa gravedad.</summary>
     public const string TextoAcompanamiento =
         "Totalmente válido sentirse así, no tienes por qué cargar con todo en silencio. " +
-        "A veces da pena o nervios llamar a una línea de orientación, pero es 100% confidencial, gratuito y nadie te va a juzgar ni calificar. " +
-        "Aquí te contesta una persona, en un toque:";
+        "A veces da pena o nervios llamar a una línea de orientación, pero pedir orientación no es exagerar. " +
+        "Estas líneas atienden 24/7 y te contesta una persona. Si algo te preocupa, puedes preguntar al inicio si tiene costo " +
+        "y cómo manejan tu información:";
 
     public const string TextoPena =
-        "Es normal que dé pena o nervios, y llamar no significa «estar loco». Ni siquiera tienes que saber qué decir al principio: " +
-        "quien contesta está entrenado para guiar la conversación, de forma gratuita y confidencial. " +
-        "Normalmente te preguntan cómo estás o en qué te pueden ayudar, y tú decides qué contar y hasta dónde. " +
+        "Es normal que dé pena o nervios, y llamar no significa «estar loco». No tienes que saber qué decir al principio: " +
+        "tú decides qué contar y hasta dónde, y puedes preguntar al inicio si la llamada tiene costo y cómo manejan tu información. " +
         "Si quieres, lee el guion de abajo tal cual al empezar:";
 
     public const string TextoEmergencia =
-        "Estas líneas atienden 24 horas, todos los días, y son gratuitas. Llamar no es exagerar: " +
+        "Estas líneas atienden 24 horas, todos los días. Llamar no es exagerar: " +
         "si sientes que no puedes esperar, marca ahora y te contesta una persona.";
 
     public const string TextoClinico =
         "Qué bueno que quieras entender lo que te pasa. No puedo diagnosticar, recomendar tratamientos ni medicamentos: " +
-        "eso solo lo hace un profesional de salud. Lo que sí puedo es acercarte, sin pena y gratis, a quien te puede orientar:";
+        "eso solo lo hace un profesional de salud. Lo que sí puedo es acercarte, sin pena, a quien te puede orientar:";
 
     // Palabras normalizadas (minúsculas, sin tildes).
     private static readonly string[] Emocional =
@@ -174,20 +174,20 @@ public static class Asistente
 
         if (Contiene(t, ComoFunciona))
             return new RespuestaAsistente(Intencion.ComoFuncionaLlamada,
-                "Buena pregunta, y no da pena hacerla. Las líneas públicas de orientación son gratuitas, no piden EPS y son confidenciales: " +
-                "llamar no es algo que le avisen a tu familia ni a tu universidad. Te contesta una persona, tú decides qué contar " +
-                "y puedes colgar cuando quieras. Si algo te preocupa, pregúntalo al inicio:",
+                "Buena pregunta, y no da pena hacerla. Cada línea tiene sus propias reglas, así que lo mejor es preguntarlo al inicio: " +
+                "«¿Tiene costo?», «¿Tengo que dar mi nombre?», «¿Cómo manejan lo que les cuento?». Las líneas 01 8000 no tienen costo para quien llama. " +
+                "Te contesta una persona, tú decides qué contar y puedes colgar cuando quieras:",
                 [], lineas, true, ["que-pasa-cuando-llamo"], SugerenciasBase, MostrarGuion: true, MostrarMitos: true);
 
         if (Contiene(t, Decir))
             return new RespuestaAsistente(Intencion.QueDecir,
-                "No necesitas tener todo claro: quien contesta te ayuda a ordenar las ideas. " +
+                "No necesitas tener todo claro para empezar. " +
                 "Puedes leer este guion en voz alta o enviarlo por WhatsApp tal cual:",
                 [], lineas, true, ["que-decir"], SugerenciasBase, MostrarGuion: true);
 
         if (Contiene(t, SobreMi))
             return new RespuestaAsistente(Intencion.SobreElAsistente,
-                "Soy VibeBot, un asistente automático: no soy una persona ni un profesional de salud, y no reemplazo una conversación real. " +
+                "Soy Ajo, un asistente automático: no soy una persona ni un profesional de salud, y no reemplazo una conversación real. " +
                 "Mi único trabajo es quitarte la pena de pedir ayuda y llevarte a una línea verificada donde sí te escucha una persona. " +
                 "No guardo lo que escribes y no evalúo cómo estás.",
                 [], lineas, false, ["sobre-la-app"], SugerenciasBase);
@@ -200,7 +200,7 @@ public static class Asistente
 
         return Simple(Intencion.NoEntendido,
             "No cuento chistes ni converso de otros temas: estoy aquí para ayudarte a pedir ayuda sin pena. " +
-            "Cuéntame cómo te sientes o elige una de estas opciones:",
+            "Dime qué servicio buscas o elige una de estas opciones:",
             lineas);
     }
 

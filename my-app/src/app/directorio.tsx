@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import Animated from 'react-native-reanimated';
+
 import { Ajo } from '@/components/ajo';
+import { entrada, salida } from '@/components/animacion';
 import { GuionRompehielo } from '@/components/apoyo-chat';
 import { ReporteModal } from '@/components/modales';
 import { ServicioCard, VIGENCIA } from '@/components/servicio-card';
@@ -128,10 +131,10 @@ export default function Directorio() {
             <Ajo momento="pensando" tam="s" mensaje="No encontré servicios con esos filtros. Prueba quitando alguno o busca con otras palabras." />
           )}
           <View style={[styles.grid, dosColumnas && styles.gridDos]}>
-            {filtrados.map((s) => (
-              <View key={s.id} style={dosColumnas ? styles.celda : undefined}>
+            {filtrados.map((s, i) => (
+              <Animated.View key={s.id} entering={entrada('abajo', i)} exiting={salida} style={dosColumnas ? styles.celda : undefined}>
                 <ServicioCard s={s} onReportar={setReportar} />
-              </View>
+              </Animated.View>
             ))}
           </View>
         </View>

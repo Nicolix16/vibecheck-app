@@ -25,7 +25,7 @@ public static class Semilla
             {
                 Nombre = "Línea 106 – Salud mental",
                 Entidad = "Línea nacional de salud mental",
-                Descripcion = "Línea nacional de orientación en salud mental. Atención gratuita 24/7.",
+                Descripcion = "Línea nacional de orientación en salud mental. Atención 24/7.",
                 Categoria = CategoriaServicio.LineaTelefonica,
                 Ciudad = "Nacional",
                 Telefono = "106",

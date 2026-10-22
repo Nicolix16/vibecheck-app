@@ -16,7 +16,7 @@ type IconoNav = ComponentProps<typeof MaterialCommunityIcons>['name'];
 const NAV: { href: Ruta; label: string; icono: IconoNav; color: string }[] = [
   { href: '/', label: 'Inicio', icono: 'home-variant', color: '#F2545B' },
   { href: '/ruta', label: 'Ruta', icono: 'map-marker-path', color: '#2E9E7A' },
-  { href: '/asistente', label: 'VibeBot', icono: 'robot-happy', color: '#6A47D6' },
+  { href: '/asistente', label: 'Ajo', icono: 'chat-question', color: '#6A47D6' },
   { href: '/directorio', label: 'Directorio', icono: 'card-account-details', color: '#E58A1F' },
   { href: '/guias', label: 'Guías', icono: 'file-document', color: '#2BA59B' },
 ];
@@ -77,8 +77,6 @@ export default function AppShell() {
           </View>
 
           <View style={{ flex: 1 }} />
-
-          <TarjetaPerfil soloAvatar={colapsado} />
 
           <Pressable
             onPress={() => salidaRapida(router)}
@@ -170,38 +168,6 @@ function BotonPedirAyuda({ onPress, compacto }: { onPress: () => void; compacto?
   );
 }
 
-/** Tarjeta de perfil (solo visual) en el panel lateral: avatar, nombre, ciudad y configuración. */
-function TarjetaPerfil({ soloAvatar }: { soloAvatar?: boolean }) {
-  if (soloAvatar) {
-    return (
-      <View style={[styles.avatar, { alignSelf: 'center', marginRight: E.s, marginBottom: E.s }]} accessibilityLabel="Nicolás, Villavicencio">
-        <Icono nombre="person" tam={18} color={C.tinta} />
-      </View>
-    );
-  }
-  return (
-    <View style={styles.perfil}>
-      <View style={styles.avatar}>
-        <Icono nombre="person" tam={18} color={C.tinta} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.perfilNombre} numberOfLines={1}>
-          Nicolás
-        </Text>
-        <Text style={styles.perfilCiudad} numberOfLines={1}>
-          VILLAVICENCIO
-        </Text>
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Configuración"
-        style={({ pressed }) => [styles.engranaje, pressed && hundido]}>
-        <Icono nombre="settings-sharp" tam={16} color={C.tinta} />
-      </Pressable>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   // Escritorio
   escritorio: { flex: 1, flexDirection: 'row', backgroundColor: C.fondo },
@@ -234,37 +200,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   navItemColapsado: { justifyContent: 'center', paddingHorizontal: 0 },
-  perfil: {
-    ...neo(C.superficie, N.sombraS, R.m),
-    borderWidth: N.bordeS,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: E.s,
-    padding: E.s,
-    marginRight: E.s,
-    marginBottom: E.s,
-  },
-  avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: R.pill,
-    backgroundColor: C.amarillo,
-    borderWidth: N.bordeS,
-    borderColor: C.tinta,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  perfilNombre: { fontSize: 15, fontFamily: F.textoFuerte, color: C.tinta },
-  perfilCiudad: { fontSize: 11, fontFamily: F.textoFuerte, color: C.textoSecundario, letterSpacing: 1.2 },
-  engranaje: {
-    ...neo(C.lavanda, N.sombraS, R.s),
-    borderWidth: N.bordeS,
-    width: 30,
-    height: 30,
-    marginLeft: 'auto',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   navLista: { gap: E.s },
   navItem: {
     flexDirection: 'row',

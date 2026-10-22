@@ -2,7 +2,10 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import Animated from 'react-native-reanimated';
+
 import { Ajo } from '@/components/ajo';
+import { entrada } from '@/components/animacion';
 import { ReporteModal } from '@/components/modales';
 import { ServicioCard } from '@/components/servicio-card';
 import { Aviso, Boton, Cargando, Encabezado, FilaLista, Icono, Lista, Pantalla, Seccion, useEsAncho, type NombreIcono } from '@/components/ui';
@@ -138,8 +141,10 @@ export default function RutaScreen() {
         {resultado.aviso && <Aviso tono="alerta" texto={resultado.aviso} />}
 
         <View style={{ gap: E.l }}>
-          {resultado.recomendaciones.map((r) => (
-            <ServicioCard key={r.servicio.id} s={r.servicio} motivos={r.motivos} onReportar={setReportar} compacto />
+          {resultado.recomendaciones.map((r, i) => (
+            <Animated.View key={r.servicio.id} entering={entrada('abajo', i + 2, 420)}>
+              <ServicioCard s={r.servicio} motivos={r.motivos} onReportar={setReportar} compacto />
+            </Animated.View>
           ))}
         </View>
 
@@ -190,7 +195,7 @@ export default function RutaScreen() {
           insignia={`Paso ${paso + 1} de ${PREGUNTAS.length}`}
         />
 
-        <Ajo momento="pensando" tam="s" mensaje={MENSAJES_AJO[paso]} />
+        <Ajo key={paso} momento="pensando" tam="s" mensaje={MENSAJES_AJO[paso]} />
 
         <View style={{ gap: E.xs }}>
           {paso > 0 && (
@@ -208,11 +213,12 @@ export default function RutaScreen() {
         {error && <Aviso tono="error" texto={error} />}
 
         <View style={[styles.opciones, columnas && styles.opcionesFila]} accessibilityRole="radiogroup">
-          {actual.opciones.map((o) => {
+          {actual.opciones.map((o, i) => {
             const sel = elegida === o.valor;
             return (
+              // key con el paso: al avanzar, las opciones nuevas entran escalonadas desde la derecha.
+              <Animated.View key={`${paso}-${o.valor}`} entering={entrada('derecha', i, 320)} style={columnas ? { flex: 1 } : undefined}>
               <Pressable
-                key={o.valor}
                 onPress={() => elegir(o.valor)}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: sel }}
@@ -227,6 +233,7 @@ export default function RutaScreen() {
                   <View style={[styles.radioAro, sel && styles.radioAroSel]} />
                 </View>
               </Pressable>
+              </Animated.View>
             );
           })}
         </View>
@@ -245,7 +252,7 @@ const styles = StyleSheet.create({
   opcionesFila: { flexDirection: 'row', gap: E.xl },
   opcion: { ...neo(C.superficie, N.sombraM) },
   opcionFila: { flexDirection: 'row', alignItems: 'center', gap: E.l, padding: E.l, minHeight: 60 },
-  opcionColumna: { flex: 1, alignItems: 'center', justifyContent: 'space-between', gap: E.l, paddingHorizontal: E.l, paddingVertical: E.xl, minHeight: 180 },
+  opcionColumna: { flexGrow: 1, alignItems: 'center', justifyContent: 'space-between', gap: E.l, paddingHorizontal: E.l, paddingVertical: E.xl, minHeight: 180 },
   opcionSel: { backgroundColor: C.menta },
   opcionTitulo: { fontSize: 16, lineHeight: 20, fontFamily: F.titulo, color: C.tinta },
   radio: {

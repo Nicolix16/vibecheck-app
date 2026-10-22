@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import Animated, { FadeInUp, ReduceMotion } from 'react-native-reanimated';
+
 import { Ajo } from '@/components/ajo';
 import { Aviso, Boton, BotonIcono, Chip, estilosBase, FilaLista, Lista } from '@/components/ui';
 import { C, E, R, T } from '@/constants/theme';
@@ -22,7 +24,11 @@ function Hoja({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCerrar}>
       <View style={styles.fondo}>
-        <View style={styles.hoja} accessibilityViewIsModal>
+        {visible && (
+        <Animated.View
+          entering={FadeInUp.springify().damping(16).stiffness(180).reduceMotion(ReduceMotion.System)}
+          style={styles.hoja}
+          accessibilityViewIsModal>
           <View style={styles.cabecera}>
             <Text style={[T.subtitulo, { flex: 1, fontSize: 16 }]} accessibilityRole="header">
               {titulo}
@@ -30,7 +36,8 @@ function Hoja({
             <BotonIcono icono="close" etiqueta="Cerrar" onPress={onCerrar} />
           </View>
           <ScrollView contentContainerStyle={{ gap: E.l, paddingBottom: E.s }}>{children}</ScrollView>
-        </View>
+        </Animated.View>
+        )}
       </View>
     </Modal>
   );

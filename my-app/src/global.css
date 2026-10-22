@@ -7,3 +7,70 @@
   --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
   --font-serif: Georgia, 'Times New Roman', serif;
 }
+
+/* ------------------------------------------------------------------
+   Microinteracciones (web). Los elementos interactivos de React Native
+   Web llevan el atributo role; aquí reciben transiciones suaves,
+   una leve elevación al pasar el mouse y un foco visible para teclado.
+   ------------------------------------------------------------------ */
+[role='button'],
+[role='link'],
+[role='tab'],
+[role='radio'],
+input,
+textarea {
+  transition:
+    transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 200ms ease,
+    border-color 200ms ease,
+    filter 160ms ease,
+    opacity 200ms ease;
+}
+
+@media (hover: hover) {
+  [role='button']:hover,
+  [role='link']:hover,
+  [role='tab']:hover,
+  [role='radio']:hover {
+    transform: translate(-1px, -2px);
+    filter: brightness(1.04) saturate(1.05);
+    cursor: pointer;
+  }
+}
+
+[role='button']:active,
+[role='tab']:active,
+[role='radio']:active {
+  transform: translate(2px, 2px);
+}
+
+[role='button']:focus-visible,
+[role='link']:focus-visible,
+[role='tab']:focus-visible,
+[role='radio']:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #5b3ec6;
+  outline-offset: 3px;
+}
+
+input:focus,
+textarea:focus {
+  border-color: #5b3ec6 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+  [role='button']:hover,
+  [role='link']:hover,
+  [role='tab']:hover,
+  [role='radio']:hover {
+    transform: none;
+  }
+}

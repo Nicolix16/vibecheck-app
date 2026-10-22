@@ -12,7 +12,10 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 
+import Animated from 'react-native-reanimated';
+
 import { SPRITES_AJO, type MomentoAjo } from '@/components/ajo';
+import { entrada, Latido } from '@/components/animacion';
 import { GuionRompehielo, MitosRealidad } from '@/components/apoyo-chat';
 import { ServicioCard } from '@/components/servicio-card';
 import { Boton, BotonIcono, Chip, Enlace, estilosBase, FilaLista, Lista } from '@/components/ui';
@@ -38,9 +41,9 @@ const SUGERENCIAS = [
 const BIENVENIDA: RespuestaAsistente = {
   intencion: 'Saludo',
   texto:
-    'Hola, soy VibeBot. No soy una persona ni un profesional de salud, y no guardo lo que escribes. ' +
+    'Hola, soy Ajo, el asistente automático de VibeCheck. No soy una persona ni un profesional de salud, y no guardo lo que escribes. ' +
     'Estoy para recordarte que pedir ayuda no da pena y para conectarte en un toque con alguien que sí puede escucharte. ' +
-    '¿Cómo te sientes o qué necesitas?',
+    '¿Qué necesitas encontrar?',
   recomendaciones: [],
   lineas24: [],
   destacarLineas24: false,
@@ -54,7 +57,7 @@ const BIENVENIDA: RespuestaAsistente = {
 const SIN_CONEXION: RespuestaAsistente = {
   intencion: 'NoEntendido',
   texto:
-    'No pude conectarme con el servidor, pero no tienes que esperar: llamar no da pena, es gratuito y nadie te va a juzgar. ' +
+    'No pude conectarme con el servidor, pero no tienes que esperar: llamar no da pena y te contesta una persona. ' +
     'Estas líneas verificadas atienden 24/7:',
   recomendaciones: [],
   lineas24: LINEAS_RESPALDO,
@@ -103,7 +106,7 @@ export default function AsistenteScreen() {
         <View style={styles.cabecera}>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.cabeceraTitulo} accessibilityRole="header">
-              VibeBot
+              Ajo · asistente de rutas
             </Text>
             <Text style={[T.nota, { color: C.textoInverso, fontSize: 14 }]}>
               Asistente automático: no es una persona ni un profesional de salud. No diagnostica ni evalúa cómo estás: te
@@ -122,9 +125,9 @@ export default function AsistenteScreen() {
           onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
           {mensajes.map((m) =>
             m.de === 'persona' ? (
-              <View key={m.id} style={styles.burbujaPersona}>
+              <Animated.View key={m.id} entering={entrada('derecha', 0, 260)} style={styles.burbujaPersona}>
                 <Text style={[T.cuerpo, { fontFamily: F.textoFuerte }]}>{m.texto}</Text>
-              </View>
+              </Animated.View>
             ) : (
               <RespuestaVista
                 key={m.id}
@@ -133,14 +136,23 @@ export default function AsistenteScreen() {
               />
             )
           )}
-          {enviando && <Text style={T.nota}>Buscando…</Text>}
+          {enviando && (
+            <Animated.View entering={entrada('suave', 0, 200)} style={styles.escribiendo}>
+              <Image source={SPRITES_AJO.pensando} style={styles.avatarImg} contentFit="contain" />
+              <Latido>
+                <Text style={[T.notaFuerte, { color: C.texto }]}>Ajo está buscando…</Text>
+              </Latido>
+            </Animated.View>
+          )}
         </ScrollView>
         </View>
 
         {!enviando && ultimo.de === 'asistente' && ultimo.respuesta.sugerencias.length > 0 && (
           <View style={styles.sugerencias}>
-            {ultimo.respuesta.sugerencias.map((s) => (
-              <Chip key={s} texto={s} onPress={() => enviar(s)} />
+            {ultimo.respuesta.sugerencias.map((s, i) => (
+              <Animated.View key={`${ultimo.id}-${s}`} entering={entrada('arriba', i + 2, 280)}>
+                <Chip texto={s} onPress={() => enviar(s)} />
+              </Animated.View>
             ))}
           </View>
         )}
@@ -150,11 +162,11 @@ export default function AsistenteScreen() {
             value={borrador}
             onChangeText={setBorrador}
             onSubmitEditing={() => enviar(borrador)}
-            placeholder="Cuéntame cómo te sientes, sin datos personales"
+            placeholder="¿Qué necesitas encontrar? Sin datos personales"
             placeholderTextColor={C.textoTenue}
             maxLength={500}
             style={[estilosBase.input, { flex: 1 }]}
-            accessibilityLabel="Escribe cómo te sientes o qué necesitas"
+            accessibilityLabel="Escribe qué servicio necesitas encontrar"
             returnKeyType="send"
           />
           <Boton texto="Enviar" icono="send" onPress={() => enviar(borrador)} deshabilitado={!borrador.trim()} cargando={enviando} />
@@ -185,7 +197,7 @@ function RespuestaVista({ r, onGuia }: { r: RespuestaAsistente; onGuia: (id: str
     r.lineas24.find((s) => s.whatsApp && !s.contactoOculto) ?? LINEAS_RESPALDO.find((s) => s.whatsApp);
 
   return (
-    <View style={styles.respuesta}>
+    <Animated.View entering={entrada('izquierda', 0, 340)} style={styles.respuesta}>
       <View style={styles.filaBot}>
         <View style={styles.avatar}>
           <Image source={SPRITES_AJO[momentoAjo(r)]} style={styles.avatarImg} contentFit="contain" accessibilityLabel="Ajo" />
@@ -203,7 +215,7 @@ function RespuestaVista({ r, onGuia }: { r: RespuestaAsistente; onGuia: (id: str
               <FilaLista
                 key={s.id}
                 titulo={s.nombre}
-                descripcion={`${s.telefono ? formatearTelefono(s.telefono) : ''} · 24/7 · gratuita · verificado`}
+                descripcion={`${s.telefono ? formatearTelefono(s.telefono) : ''} · 24/7 · verificado`}
                 derecha={
                   <View style={styles.botonesLinea}>
                     {s.whatsApp && (
@@ -237,11 +249,12 @@ function RespuestaVista({ r, onGuia }: { r: RespuestaAsistente; onGuia: (id: str
           return g ? <Enlace key={id} texto={g.titulo} onPress={() => onGuia(id)} /> : null;
         })}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
+  escribiendo: { flexDirection: 'row', alignItems: 'center', gap: E.s },
   contenedor: { flex: 1, width: '100%', maxWidth: 1000, alignSelf: 'center', padding: E.l, gap: E.m },
   tarjeta: { ...neo(), flex: 1, overflow: 'hidden' },
   cabecera: {

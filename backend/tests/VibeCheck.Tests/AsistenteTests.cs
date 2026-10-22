@@ -150,7 +150,29 @@ public class AsistenteTests
         Assert.True(r.DestacarLineas24);
     }
 
-    // ---------- VibeBot: Primer Validador Emocional (redefinicion_vibecheck.md, Pilar B) ----------
+    // ---------- Ajo: puente hacia líneas humanas (redefinicion_vibecheck.md, Pilar B) ----------
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("me da pena llamar")]
+    [InlineData("¿cuánto cuesta llamar?")]
+    [InlineData("estoy muy estresado")]
+    [InlineData("necesito un psiquiatra")]
+    [InlineData("números de emergencia 24/7")]
+    public void AS18_NoAfirmaDatosSinVerificarSobreLasLineas(string mensaje)
+    {
+        // Confidencialidad, gratuidad o formación de quien contesta no están confirmadas con las entidades.
+        var t = Asistente.Normalizar(R(mensaje).Texto);
+        Assert.DoesNotContain("100%", t);
+        Assert.DoesNotContain("son confidenciales", t);
+        Assert.DoesNotContain("es confidencial", t);
+        Assert.DoesNotContain("son gratuitas", t);
+        Assert.DoesNotContain("entrenado", t);
+    }
+
+    [Fact]
+    public void AS19_NoPreguntaComoTeSientes() =>
+        Assert.DoesNotContain("como te sientes", Asistente.Normalizar(Asistente.TextoBienvenida));
 
     [Fact]
     public void AS13_BotonesRapidos_SonLosDelPilarB() =>
@@ -169,7 +191,7 @@ public class AsistenteTests
         var r = R(mensaje);
         Assert.Equal(Intencion.AcompanamientoHumano, r.Intencion);
         Assert.StartsWith("Totalmente válido sentirse así", r.Texto);
-        Assert.Contains("confidencial, gratuito", r.Texto);
+        Assert.Contains("puedes preguntar al inicio", r.Texto);
         Assert.True(r.DestacarLineas24);
         Assert.True(r.MostrarGuion);
         Assert.True(r.MostrarMitos);
