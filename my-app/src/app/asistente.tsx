@@ -40,10 +40,7 @@ const SUGERENCIAS = [
 
 const BIENVENIDA: RespuestaAsistente = {
   intencion: 'Saludo',
-  texto:
-    'Hola, soy Ajo, el asistente automático de VibeCheck. No soy una persona ni un profesional de salud, y no guardo lo que escribes. ' +
-    'Estoy para recordarte que pedir ayuda no da pena y para conectarte en un toque con alguien que sí puede escucharte. ' +
-    '¿Qué necesitas encontrar?',
+  texto: 'Hola, soy Ajo. Estoy para conectarte en un toque con alguien que puede escucharte. ¿Qué necesitas encontrar?',
   recomendaciones: [],
   lineas24: [],
   destacarLineas24: false,
@@ -104,15 +101,9 @@ export default function AsistenteScreen() {
       <View style={styles.contenedor}>
         <View style={styles.tarjeta}>
         <View style={styles.cabecera}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.cabeceraTitulo} accessibilityRole="header">
-              Ajo · asistente de rutas
-            </Text>
-            <Text style={[T.nota, { color: C.textoInverso, fontSize: 14 }]}>
-              Asistente automático: no es una persona ni un profesional de salud. No diagnostica ni evalúa cómo estás: te
-              conecta con líneas de ayuda verificadas. Lo que escribes no se guarda.
-            </Text>
-          </View>
+          <Text style={[styles.cabeceraTitulo, { flex: 1 }]} accessibilityRole="header">
+            Ajo · asistente de rutas
+          </Text>
           <View style={styles.borrar}>
             <BotonIcono icono="trash-outline" etiqueta="Borrar conversación" onPress={borrar} />
           </View>
@@ -121,6 +112,7 @@ export default function AsistenteScreen() {
         <ScrollView
           ref={scroll}
           style={{ flex: 1 }}
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.lista}
           onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
           {mensajes.map((m) =>
@@ -162,14 +154,14 @@ export default function AsistenteScreen() {
             value={borrador}
             onChangeText={setBorrador}
             onSubmitEditing={() => enviar(borrador)}
-            placeholder="¿Qué necesitas encontrar? Sin datos personales"
+            placeholder="¿Qué necesitas encontrar?"
             placeholderTextColor={C.textoTenue}
             maxLength={500}
-            style={[estilosBase.input, { flex: 1 }]}
+            style={[estilosBase.input, { flex: 1, minWidth: 0 }]}
             accessibilityLabel="Escribe qué servicio necesitas encontrar"
             returnKeyType="send"
           />
-          <Boton texto="Enviar" icono="send" onPress={() => enviar(borrador)} deshabilitado={!borrador.trim()} cargando={enviando} />
+          <Boton texto="Enviar" icono="send" pequeno onPress={() => enviar(borrador)} deshabilitado={!borrador.trim()} cargando={enviando} />
         </View>
       </View>
     </KeyboardAvoidingView>
@@ -259,11 +251,10 @@ const styles = StyleSheet.create({
   tarjeta: { ...neo(), flex: 1, overflow: 'hidden' },
   cabecera: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: E.m,
-    paddingHorizontal: E.xl,
-    paddingTop: E.l,
-    paddingBottom: E.l,
+    paddingHorizontal: E.l,
+    paddingVertical: E.m,
     backgroundColor: C.violeta,
     borderBottomWidth: N.borde,
     borderBottomColor: C.tinta,

@@ -41,7 +41,10 @@ function aplanar(children: ReactNode): ReactNode[] {
 export function Pantalla({ children, ancho = 760, pie = true }: { children: ReactNode; ancho?: number; pie?: boolean }) {
   const amplio = useEsAncho();
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={[styles.scrollContenido, amplio && styles.scrollAmplio]}>
+    <ScrollView
+      style={styles.scroll}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={[styles.scrollContenido, amplio && styles.scrollAmplio]}>
       <View style={[styles.columna, amplio && { gap: E.xl + 4 }, { maxWidth: ancho }]}>
         {/* Cada bloque de la pantalla entra escalonado, de arriba hacia abajo. */}
         {aplanar(children)
@@ -384,10 +387,12 @@ export function Desplegable({ titulo, children, inicial = false }: { titulo: str
 export const estilosBase = StyleSheet.create({
   input: {
     minHeight: 43,
+    minWidth: 0,
+    flexShrink: 1,
     borderWidth: N.bordeS,
     borderColor: C.tinta,
     borderRadius: R.m,
-    paddingHorizontal: E.l,
+    paddingHorizontal: E.m,
     fontSize: 16,
     fontFamily: F.texto,
     backgroundColor: C.superficie,

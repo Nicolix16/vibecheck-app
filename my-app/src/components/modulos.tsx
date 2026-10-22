@@ -12,7 +12,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { entrada, salida } from '@/components/animacion';
+import { entrada } from '@/components/animacion';
 import { SPRITES_AJO } from '@/components/ajo';
 import { Boton, BotonIcono, estilosBase, Icono, type NombreIcono } from '@/components/ui';
 import { C, E, F, hundido, N, neo, R, T } from '@/constants/theme';
@@ -99,12 +99,7 @@ function PausaRespiracion() {
         <Image source={SPRITES_AJO.explicando} style={styles.ajoCentro} contentFit="contain" />
       </View>
       <Text style={[T.titulo, { textAlign: 'center' }]} accessibilityLiveRegion="polite">
-        {activa ? `${fase}…` : terminada ? 'Pausa terminada' : 'Una pausa de un minuto'}
-      </Text>
-      <Text style={[T.secundario, { textAlign: 'center' }]}>
-        {activa
-          ? `Sigue el círculo: crece al inhalar y se encoge al exhalar. Quedan ${restante} s.`
-          : 'Respira al ritmo del círculo junto a Ajo. Puedes detenerte cuando quieras.'}
+        {activa ? `${fase}… (${restante} s)` : terminada ? 'Pausa terminada' : 'Una pausa de un minuto'}
       </Text>
       <Boton
         texto={activa ? 'Detener' : terminada ? 'Repetir' : 'Empezar'}
@@ -117,9 +112,6 @@ function PausaRespiracion() {
         }}
         style={{ alignSelf: 'center', minWidth: 180 }}
       />
-      <Text style={[T.nota, { textAlign: 'center' }]}>
-        Es una pausa opcional, no un tratamiento. Si necesitas hablar con alguien, usa «Pedir ayuda».
-      </Text>
     </View>
   );
 }
@@ -193,9 +185,9 @@ function Pomodoro() {
         <Boton texto={corriendo ? 'Pausar' : 'Iniciar'} icono={corriendo ? 'pause' : 'play'} onPress={() => setCorriendo(!corriendo)} />
         <Boton texto="Reiniciar" icono="refresh" variante="secundario" onPress={() => cambiar(modo)} />
       </View>
-      <Text style={[T.nota, { textAlign: 'center' }]}>
-        Bloques de estudio completados hoy: {bloques}. Al terminar un bloque empieza el descanso.
-      </Text>
+      {bloques > 0 && (
+        <Text style={[T.nota, { textAlign: 'center' }]}>Bloques completados hoy: {bloques}</Text>
+      )}
     </View>
   );
 }
@@ -207,7 +199,8 @@ const CLAVE_PENDIENTES = 'vc.pendientes';
 
 function leerPendientes(): Pendiente[] {
   try {
-    return JSON.parse(almacen.leer(CLAVE_PENDIENTES) ?? '[]');
+    const parsed = JSON.parse(almacen.leer(CLAVE_PENDIENTES) ?? '[]');
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
@@ -216,16 +209,28 @@ function leerPendientes(): Pendiente[] {
 function Pendientes() {
   const [lista, setLista] = useState<Pendiente[]>(leerPendientes);
   const [texto, setTexto] = useState('');
+  const textoRef = useRef('');
+  const siguienteId = useRef(1);
 
-  function guardar(nueva: Pendiente[]) {
-    setLista(nueva);
-    almacen.guardar(CLAVE_PENDIENTES, JSON.stringify(nueva));
+  function actualizarTexto(v: string) {
+    textoRef.current = v;
+    setTexto(v);
+  }
+
+  function actualizarLista(fn: (actual: Pendiente[]) => Pendiente[]) {
+    setLista((actual) => {
+      const nueva = fn(actual);
+      almacen.guardar(CLAVE_PENDIENTES, JSON.stringify(nueva));
+      return nueva;
+    });
   }
 
   function agregar() {
-    const t = texto.trim();
+    const t = (textoRef.current || texto).trim();
     if (!t) return;
-    guardar([...lista, { id: Date.now(), texto: t.slice(0, 120), hecho: false }]);
+    const id = Date.now() * 100 + (siguienteId.current++ % 100);
+    actualizarLista((actual) => [...actual, { id, texto: t.slice(0, 120), hecho: false }]);
+    textoRef.current = '';
     setTexto('');
   }
 
@@ -236,26 +241,24 @@ function Pendientes() {
       <View style={styles.filaAgregar}>
         <TextInput
           value={texto}
-          onChangeText={setTexto}
+          onChangeText={actualizarTexto}
           onSubmitEditing={agregar}
           placeholder="Ej.: leer el capítulo 3"
           placeholderTextColor={C.textoTenue}
           maxLength={120}
-          style={[estilosBase.input, { flex: 1 }]}
+          style={[estilosBase.input, { flex: 1, minWidth: 0 }]}
           accessibilityLabel="Nuevo pendiente"
           returnKeyType="done"
         />
-        <Boton texto="Agregar" icono="add" onPress={agregar} deshabilitado={!texto.trim()} />
+        <Boton texto="Agregar" icono="add" pequeno onPress={agregar} deshabilitado={!texto.trim()} />
       </View>
 
-      {lista.length === 0 ? (
-        <Text style={[T.secundario, { textAlign: 'center' }]}>Aún no tienes pendientes. Escribe uno pequeño para empezar.</Text>
-      ) : (
+      {lista.length > 0 && (
         <View style={{ gap: E.s }}>
           {lista.map((p) => (
-            <Animated.View key={p.id} entering={entrada('abajo', 0, 220)} exiting={salida} style={styles.pendiente}>
+            <View key={p.id} style={styles.pendiente}>
               <Pressable
-                onPress={() => guardar(lista.map((x) => (x.id === p.id ? { ...x, hecho: !x.hecho } : x)))}
+                onPress={() => actualizarLista((actual) => actual.map((x) => (x.id === p.id ? { ...x, hecho: !x.hecho } : x)))}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: p.hecho }}
                 aria-checked={p.hecho}
@@ -263,9 +266,13 @@ function Pendientes() {
                 style={[styles.check, p.hecho && styles.checkHecho]}>
                 {p.hecho && <Icono nombre="checkmark" tam={16} color={C.textoInverso} />}
               </Pressable>
-              <Text style={[T.cuerpo, { flex: 1 }, p.hecho && styles.tachado]}>{p.texto}</Text>
-              <BotonIcono icono="trash-outline" etiqueta={`Borrar ${p.texto}`} onPress={() => guardar(lista.filter((x) => x.id !== p.id))} />
-            </Animated.View>
+              <Text style={[T.cuerpo, { flex: 1, minWidth: 0 }, p.hecho && styles.tachado]}>{p.texto}</Text>
+              <BotonIcono
+                icono="trash-outline"
+                etiqueta={`Borrar ${p.texto}`}
+                onPress={() => actualizarLista((actual) => actual.filter((x) => x.id !== p.id))}
+              />
+            </View>
           ))}
         </View>
       )}
@@ -275,10 +282,16 @@ function Pendientes() {
           <Text style={T.notaFuerte}>
             {hechos} de {lista.length} hechos
           </Text>
-          {hechos > 0 && <Boton texto="Quitar los hechos" variante="fantasma" pequeno onPress={() => guardar(lista.filter((p) => !p.hecho))} />}
+          {hechos > 0 && (
+            <Boton
+              texto="Quitar los hechos"
+              variante="fantasma"
+              pequeno
+              onPress={() => actualizarLista((actual) => actual.filter((p) => !p.hecho))}
+            />
+          )}
         </View>
       )}
-      <Text style={[T.nota, { textAlign: 'center' }]}>Se guarda solo en este dispositivo. Nadie más lo ve.</Text>
     </View>
   );
 }
@@ -331,7 +344,6 @@ function CuidarAjo() {
         ))}
       </View>
       <Text style={[T.notaFuerte, { textAlign: 'center', color: C.texto }]}>❤ Corazones de Ajo: {corazones}</Text>
-      <Text style={[T.nota, { textAlign: 'center' }]}>Un juego para un descanso corto. Ajo nunca se enferma y el juego no mide cómo estás.</Text>
     </View>
   );
 }
@@ -363,7 +375,7 @@ const styles = StyleSheet.create({
   barra: { height: 14, borderRadius: R.pill, borderWidth: N.bordeS, borderColor: C.tinta, backgroundColor: C.superficie, overflow: 'hidden' },
   barraLlena: { height: '100%' },
   filaBotones: { flexDirection: 'row', gap: E.m, justifyContent: 'center', flexWrap: 'wrap' },
-  filaAgregar: { flexDirection: 'row', gap: E.s },
+  filaAgregar: { flexDirection: 'row', alignItems: 'center', gap: E.s, width: '100%' },
   pendiente: { ...neo(C.superficie, N.sombraS, R.m), borderWidth: N.bordeS, flexDirection: 'row', alignItems: 'center', gap: E.m, paddingLeft: E.m, paddingRight: E.xs, paddingVertical: E.xs },
   check: { width: 26, height: 26, borderRadius: R.s, borderWidth: N.bordeS, borderColor: C.tinta, alignItems: 'center', justifyContent: 'center', backgroundColor: C.superficie },
   checkHecho: { backgroundColor: C.violeta },

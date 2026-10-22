@@ -82,10 +82,7 @@ export default function Directorio() {
 
   return (
     <Pantalla ancho={1080}>
-      <Encabezado
-        titulo="Directorio Verificado"
-        subtitulo="Cada servicio muestra su fuente oficial y la fecha de verificación. Si un dato no está confirmado, no mostramos su contacto."
-      />
+      <Encabezado titulo="Directorio Verificado" />
 
       <View style={{ gap: E.l + 2 }}>
         <View style={dosColumnas ? { maxWidth: 560 } : undefined}>

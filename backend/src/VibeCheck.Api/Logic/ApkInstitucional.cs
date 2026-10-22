@@ -101,18 +101,20 @@ public static class ApkInstitucional
             servicios = serviciosCombinados,
             generadoEn = DateTime.UtcNow.ToString("O"),
         };
-        var jsonSinFecha = JsonSerializer.Serialize(new { institucion.Codigo, apiUrl, institucion, plan, servicios = serviciosCombinados }, JsonWeb);
+        var dirRecursos = ResolverDirectorioRecursos();
+        var rutaPlantilla = Path.Combine(dirRecursos, "plantilla-institucion.apk");
+
+        if (!File.Exists(rutaPlantilla))
+            throw new FileNotFoundException("No se encontró la plantilla base de APK institucional.", rutaPlantilla);
+
+        var marcaPlantilla = File.GetLastWriteTimeUtc(rutaPlantilla).Ticks;
+        var jsonSinFecha = JsonSerializer.Serialize(new { marcaPlantilla, institucion.Codigo, apiUrl, institucion, plan, servicios = serviciosCombinados }, JsonWeb);
         var claveCache = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(jsonSinFecha)));
 
         if (CacheApk.TryGetValue(claveCache, out var enCache))
             return enCache;
 
         var jsonBytes = JsonSerializer.SerializeToUtf8Bytes(payloadObj, JsonWeb);
-        var dirRecursos = ResolverDirectorioRecursos();
-        var rutaPlantilla = Path.Combine(dirRecursos, "plantilla-institucion.apk");
-
-        if (!File.Exists(rutaPlantilla))
-            throw new FileNotFoundException("No se encontró la plantilla base de APK institucional.", rutaPlantilla);
 
         var bytesSinFirmar = ConstruirApkPersonalizado(rutaPlantilla, institucion.Codigo, jsonBytes);
         var bytesFirmados = FirmarApk(bytesSinFirmar, dirRecursos);

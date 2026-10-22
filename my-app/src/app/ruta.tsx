@@ -191,7 +191,6 @@ export default function RutaScreen() {
       <View style={[styles.marco, !columnas && { padding: E.l, gap: E.l }]}>
         <Encabezado
           titulo="Ruta de Orientación"
-          subtitulo="Un flujo guiado de 3 pasos para sugerirte las mejores opciones de apoyo para tu situación."
           insignia={`Paso ${paso + 1} de ${PREGUNTAS.length}`}
         />
 

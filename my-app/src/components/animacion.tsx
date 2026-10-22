@@ -40,10 +40,10 @@ export function entrada(direccion: Direccion = 'abajo', indice = 0, duracion = 3
     zoom: ZoomIn,
     suave: FadeIn,
   }[direccion];
-  return base.duration(duracion).delay(retraso).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System);
+  return base.duration(duracion).delay(retraso).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.Never);
 }
 
-export const salida = FadeOut.duration(160).reduceMotion(ReduceMotion.System);
+export const salida = FadeOut.duration(160).reduceMotion(ReduceMotion.Never);
 
 /** Envuelve contenido para que aparezca con una animación de entrada. */
 export function Aparecer({

@@ -1,10 +1,7 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated from 'react-native-reanimated';
 
-import { Ajo } from '@/components/ajo';
-import { entrada, salida } from '@/components/animacion';
 import { ReporteModal, SugerenciaModal } from '@/components/modales';
 import { MODULOS, ORDEN_MODULOS, VistaModulo } from '@/components/modulos';
 import { ServicioCard } from '@/components/servicio-card';
@@ -59,11 +56,6 @@ export default function EspacioScreen() {
           </View>
           {d.esDemo && <Etiqueta texto="Institución ficticia" />}
         </View>
-        <Ajo
-          momento="colegio"
-          tam="s"
-          mensaje={`Aquí están las herramientas, líneas y actividades que ${d.tipo === 'Universidad' ? 'tu universidad' : 'tu institución'} preparó para ti.`}
-        />
       </View>
 
       {d.actividadesPlan > 0 && (
@@ -77,9 +69,7 @@ export default function EspacioScreen() {
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.moduloTitulo}>Plan de bienestar</Text>
-            <Text style={[T.nota, { color: C.texto }]}>
-              {d.actividadesPlan} actividades: deportes, arte, salud y más. Busca la que te interese.
-            </Text>
+            <Text style={[T.nota, { color: C.texto }]}>{d.actividadesPlan} actividades disponibles</Text>
           </View>
           <Icono nombre="arrow-forward" tam={20} color={C.tinta} />
         </Pressable>
@@ -97,14 +87,13 @@ export default function EspacioScreen() {
                   onPress={() => setAbierto(activo ? null : m)}
                   accessibilityRole="button"
                   accessibilityState={{ expanded: activo }}
-                  accessibilityLabel={`${info.titulo}. ${info.descripcion}`}
+                  accessibilityLabel={info.titulo}
                   style={({ pressed }) => [styles.moduloTarjeta, { backgroundColor: info.color }, activo && styles.moduloActivo, pressed && hundido]}>
                   <View style={styles.moduloIcono}>
                     <Icono nombre={info.icono} tam={22} color={C.tinta} />
                   </View>
-                  <View style={{ flex: 1, gap: 2 }}>
+                  <View style={{ flex: 1 }}>
                     <Text style={styles.moduloTitulo}>{info.titulo}</Text>
-                    <Text style={[T.nota, { color: C.texto }]}>{info.descripcion}</Text>
                   </View>
                   <Icono nombre={activo ? 'chevron-up' : 'chevron-forward'} tam={18} color={C.tinta} />
                 </Pressable>
@@ -112,20 +101,20 @@ export default function EspacioScreen() {
             })}
           </View>
           {abierto && (
-            <Animated.View key={abierto} entering={entrada('abajo', 0, 280)} exiting={salida} style={styles.panelModulo}>
+            <View style={styles.panelModulo}>
               <View style={styles.panelCabecera}>
                 <Text style={styles.moduloTitulo}>{MODULOS[abierto].titulo}</Text>
                 <BotonIcono icono="close" etiqueta="Cerrar herramienta" onPress={() => setAbierto(null)} />
               </View>
               <VistaModulo modulo={abierto} />
-            </Animated.View>
+            </View>
           )}
         </Seccion>
       )}
 
       <Seccion titulo="Líneas de tu institución">
         {d.servicios.length === 0 ? (
-          <Text style={T.secundario}>Tu institución aún no ha registrado líneas propias. Las líneas 24/7 siguen en «Pedir ayuda».</Text>
+          <Text style={T.secundario}>Sin líneas registradas por ahora.</Text>
         ) : (
           <View style={{ gap: E.l }}>
             {d.servicios.map((s) => (
@@ -140,14 +129,12 @@ export default function EspacioScreen() {
         accion={
           <Estado
             icono={espacio.enLinea ? 'cloud-done-outline' : 'cloud-offline-outline'}
-            texto={espacio.enLinea ? 'Se actualizan solas con internet' : 'Sin conexión · se actualizarán al conectarte'}
+            texto={espacio.enLinea ? 'En línea' : 'Sin conexión'}
             color={espacio.enLinea ? C.exito : C.textoSecundario}
           />
         }>
         {d.actividades.length === 0 ? (
-          <Text style={T.secundario}>
-            Tu institución aún no tiene actividades programadas. Cuando publique nuevas actividades, aparecerán aquí automáticamente al conectarte a internet, sin descargar la app de nuevo.
-          </Text>
+          <Text style={T.secundario}>No hay próximas actividades programadas.</Text>
         ) : (
           <View style={styles.lista}>
             {d.actividades.map((a, i) => {
