@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import AxolotlCompanion from '@/components/axolotl-companion';
 import { ServicioCard } from '@/components/servicio-card';
 import { Enlace, Estado, FilaLista, Icono, Lista, Pantalla, Seccion, useEsAncho } from '@/components/ui';
 import { C, E, R, T } from '@/constants/theme';
@@ -23,29 +24,35 @@ export default function Inicio() {
   const guia = (id: string) => () => router.push({ pathname: '/guias', params: { id } });
 
   return (
-    <Pantalla ancho={960}>
-      {/* Bloque principal: un mensaje y una acción */}
-      <View style={[styles.hero, amplio && styles.heroAmplio]}>
-        <View style={styles.acento} />
-        <Text style={styles.kicker}>Villavicencio · jóvenes de 18 a 28 años</Text>
-        <Text style={[T.display, amplio && { fontSize: 38, lineHeight: 46 }]} accessibilityRole="header">
-          Encuentra el apoyo correcto, con información verificada.
-        </Text>
-        <Text style={[T.secundario, { fontSize: 17, lineHeight: 26, maxWidth: 560 }]}>
-          Te mostramos qué servicio puede orientarte, con su fuente oficial y la fecha en que se verificó. No te
-          diagnosticamos ni evaluamos cómo estás.
-        </Text>
-        <Pressable
-          onPress={() => router.push('/ruta')}
-          style={({ pressed }) => [styles.cta, pressed && { backgroundColor: C.violetaHover }]}
-          accessibilityRole="button"
-          accessibilityLabel="Empezar la ruta guiada de tres preguntas">
-          <Text style={styles.ctaTexto}>Empezar ruta en 3 toques</Text>
-          <Icono nombre="arrow-forward" color={C.textoInverso} />
-        </Pressable>
-        <View style={styles.garantias}>
-          <Estado icono="person-outline" texto="Sin registro" color={C.textoSecundario} />
-          <Estado icono="lock-closed-outline" texto="No guardamos tus respuestas" color={C.textoSecundario} />
+    <Pantalla ancho={1120}>
+      {/* Bloque principal con el compañero de prevención a un lado */}
+      <View style={[styles.topSplit, amplio && styles.topSplitAmplio]}>
+        <View style={[styles.hero, amplio && styles.heroAmplio]}>
+          <View style={styles.acento} />
+          <Text style={styles.kicker}>Villavicencio · jóvenes de 18 a 28 años</Text>
+          <Text style={[T.display, amplio && { fontSize: 38, lineHeight: 46 }]} accessibilityRole="header">
+            Encuentra el apoyo correcto, con información verificada.
+          </Text>
+          <Text style={[T.secundario, { fontSize: 17, lineHeight: 26, maxWidth: 560 }]}>
+            Te mostramos qué servicio puede orientarte, con su fuente oficial y la fecha en que se verificó. No te
+            diagnosticamos ni evaluamos cómo estás.
+          </Text>
+          <Pressable
+            onPress={() => router.push('/ruta')}
+            style={({ pressed }) => [styles.cta, pressed && { backgroundColor: C.violetaHover }]}
+            accessibilityRole="button"
+            accessibilityLabel="Empezar la ruta guiada de tres preguntas">
+            <Text style={styles.ctaTexto}>Empezar ruta en 3 toques</Text>
+            <Icono nombre="arrow-forward" color={C.textoInverso} />
+          </Pressable>
+          <View style={styles.garantias}>
+            <Estado icono="person-outline" texto="Sin registro" color={C.textoSecundario} />
+            <Estado icono="lock-closed-outline" texto="No guardamos tus respuestas" color={C.textoSecundario} />
+          </View>
+        </View>
+
+        <View style={[styles.companionSide, amplio && styles.companionSideAmplio]}>
+          <AxolotlCompanion />
         </View>
       </View>
 
@@ -105,8 +112,19 @@ export default function Inicio() {
 }
 
 const styles = StyleSheet.create({
-  hero: { gap: E.l, paddingVertical: E.l },
-  heroAmplio: { paddingVertical: E.xxl, gap: E.xl },
+  topSplit: {
+    gap: E.xl,
+  },
+  topSplitAmplio: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: E.xxl,
+  },
+  hero: { flex: 1, gap: E.l, paddingVertical: E.l },
+  heroAmplio: { paddingVertical: E.xl, gap: E.xl },
+  companionSide: { width: '100%' },
+  companionSideAmplio: { width: 420 },
   acento: { width: 40, height: 4, borderRadius: 2, backgroundColor: C.menta },
   kicker: { ...T.notaFuerte, color: C.violeta, letterSpacing: 0.2 },
   cta: {
