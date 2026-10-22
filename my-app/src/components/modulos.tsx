@@ -12,7 +12,6 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { entrada } from '@/components/animacion';
 import { SPRITES_AJO } from '@/components/ajo';
 import { Boton, BotonIcono, estilosBase, Icono, type NombreIcono } from '@/components/ui';
 import { C, E, F, hundido, N, neo, R, T } from '@/constants/theme';
@@ -298,52 +297,251 @@ function Pendientes() {
 
 /* ------------------------------- Cuidar a Ajo ------------------------------ */
 
-const ACCIONES: { id: string; texto: string; icono: NombreIcono; sprite: number; mensaje: string }[] = [
-  { id: 'comer', texto: 'Darle una manzana', icono: 'nutrition-outline', sprite: SPRITES_AJO.encontrado, mensaje: '¡Ñam! Gracias por la manzana.' },
-  { id: 'jugar', texto: 'Jugar', icono: 'football-outline', sprite: SPRITES_AJO.colegio, mensaje: '¡Qué divertido! ¿Otra vez?' },
-  { id: 'siesta', texto: 'Siesta', icono: 'moon-outline', sprite: SPRITES_AJO.sinConexion, mensaje: 'Zzz… un descansito y vuelvo.' },
-  { id: 'saludar', texto: 'Saludar', icono: 'hand-left-outline', sprite: SPRITES_AJO.saludo, mensaje: '¡Hola! Me alegra que pases por aquí.' },
-];
 const CLAVE_AJO = 'vc.ajo.corazones';
+const CLAVE_MANZANAS = 'vc.ajo.manzanas';
+const CLAVE_DESCANSO = 'vc.ajo.descanso';
+const META_JUEGO = 3;
 
-/** Juego corto: Ajo nunca se enferma ni "muere", y el juego no mide cómo está la persona. */
+function leerNumero(clave: string, inicial: number): number {
+  const v = Number(almacen.leer(clave));
+  return Number.isFinite(v) && v >= 0 ? v : inicial;
+}
+
+/**
+ * Tamagotchi sencillo estilo Pou:
+ * - Saludar siempre está disponible.
+ * - Para jugar, la barra de descanso debe estar al 100 %.
+ * - Al jugar un minijuego sencillo (atrapar 3 manzanas), Ajo gana manzanas y se cansa (0 %).
+ * - Cuando está cansado, duerme hasta recuperar el 100 % de su barra de descanso.
+ * - Con las manzanas ganadas jugando se puede alimentar a Ajo.
+ */
 function CuidarAjo() {
-  const [corazones, setCorazones] = useState(() => Number(almacen.leer(CLAVE_AJO) ?? '0') || 0);
-  const [accion, setAccion] = useState<(typeof ACCIONES)[number] | null>(null);
-  const [rebote, setRebote] = useState(0);
+  const [corazones, setCorazones] = useState(() => leerNumero(CLAVE_AJO, 0));
+  const [manzanas, setManzanas] = useState(() => leerNumero(CLAVE_MANZANAS, 0));
+  const [descanso, setDescanso] = useState(() => Math.min(100, leerNumero(CLAVE_DESCANSO, 100)));
+  const [durmiendo, setDurmiendo] = useState(false);
+  const [jugando, setJugando] = useState(false);
+  const [atrapadas, setAtrapadas] = useState(0);
+  const [posicionManzana, setPosicionManzana] = useState(1);
+  const [sprite, setSprite] = useState<number>(SPRITES_AJO.saludo);
+  const [mensaje, setMensaje] = useState('¡Hola! Juega conmigo para conseguir manzanas.');
 
-  function hacer(a: (typeof ACCIONES)[number]) {
-    const n = corazones + 1;
+  // Mientras Ajo duerme, la barra de descanso sube sola hasta llegar a 100 %.
+  useEffect(() => {
+    if (!durmiendo) return;
+    const t = setInterval(() => {
+      setDescanso((actual) => {
+        const siguiente = Math.min(100, actual + 20);
+        almacen.guardar(CLAVE_DESCANSO, String(siguiente));
+        if (siguiente >= 100) {
+          setDurmiendo(false);
+          setSprite(SPRITES_AJO.explicando);
+          setMensaje('¡Descanso al 100 %! Ya puedo jugar para conseguir manzanas.');
+        }
+        return siguiente;
+      });
+    }, 550);
+    return () => clearInterval(t);
+  }, [durmiendo]);
+
+  function guardarCorazones(n: number) {
     setCorazones(n);
     almacen.guardar(CLAVE_AJO, String(n));
-    setAccion(a);
-    setRebote((r) => r + 1);
   }
+
+  function guardarManzanas(n: number) {
+    setManzanas(n);
+    almacen.guardar(CLAVE_MANZANAS, String(n));
+  }
+
+  function guardarDescanso(n: number) {
+    setDescanso(n);
+    almacen.guardar(CLAVE_DESCANSO, String(n));
+  }
+
+  function saludar() {
+    guardarCorazones(corazones + 1);
+    if (!durmiendo && !jugando) {
+      setSprite(SPRITES_AJO.saludo);
+      setMensaje('¡Hola! Siempre me alegra que me saludes.');
+    }
+  }
+
+  function dormir() {
+    if (descanso >= 100 || durmiendo) return;
+    setJugando(false);
+    setDurmiendo(true);
+    setSprite(SPRITES_AJO.sinConexion);
+    setMensaje('Zzz… durmiendo para recuperar toda la energía.');
+  }
+
+  function iniciarJuego() {
+    if (descanso < 100 || durmiendo) return;
+    setAtrapadas(0);
+    setPosicionManzana(Math.floor(Math.random() * 3));
+    setJugando(true);
+    setSprite(SPRITES_AJO.colegio);
+    setMensaje('¡Toca la manzana 3 veces para atraparla!');
+  }
+
+  function atraparManzana() {
+    const nuevas = atrapadas + 1;
+    if (nuevas >= META_JUEGO) {
+      setJugando(false);
+      setAtrapadas(0);
+      guardarManzanas(manzanas + 2);
+      guardarCorazones(corazones + 1);
+      guardarDescanso(0);
+      setSprite(SPRITES_AJO.pensando);
+      setMensaje('¡Ganaste 2 manzanas! Quedé cansado, toca «Dormir».');
+      return;
+    }
+    setAtrapadas(nuevas);
+    setPosicionManzana((prev) => (prev + 1 + Math.floor(Math.random() * 2)) % 3);
+  }
+
+  function comer() {
+    if (manzanas <= 0 || durmiendo || jugando) return;
+    guardarManzanas(manzanas - 1);
+    guardarCorazones(corazones + 2);
+    setSprite(SPRITES_AJO.encontrado);
+    setMensaje('¡Ñam! Gracias por la manzana.');
+  }
+
+  const puedeJugar = descanso >= 100 && !durmiendo && !jugando;
+  const puedeDormir = descanso < 100 && !durmiendo && !jugando;
+  const puedeComer = manzanas > 0 && !durmiendo && !jugando;
 
   return (
     <View style={styles.modulo}>
-      <View style={[styles.escenario, { backgroundColor: C.rosaHero }]}>
-        <Animated.View key={rebote} entering={entrada('zoom', 0, 260)}>
-          <Image source={accion?.sprite ?? SPRITES_AJO.saludo} style={styles.ajoJuego} contentFit="contain" accessibilityLabel="Ajo" />
-        </Animated.View>
+      <View style={styles.estadoTamagotchi}>
+        <View style={styles.filaIndicadores}>
+          <View style={styles.insigniaJuego}>
+            <Text style={T.notaFuerte}>🍎 Manzanas: {manzanas}</Text>
+          </View>
+          <View style={styles.insigniaJuego}>
+            <Text style={T.notaFuerte}>❤ Corazones: {corazones}</Text>
+          </View>
+        </View>
+        <View style={{ gap: 4 }}>
+          <View style={styles.filaResumen}>
+            <Text style={T.notaFuerte}>{durmiendo ? '💤 Durmiendo…' : '⚡ Barra de descanso'}</Text>
+            <Text style={T.notaFuerte}>{descanso}%</Text>
+          </View>
+          <View style={styles.barra}>
+            <View
+              style={[
+                styles.barraLlena,
+                {
+                  width: `${descanso}%`,
+                  backgroundColor: descanso >= 100 ? C.menta : durmiendo ? C.celeste : C.amarillo,
+                },
+              ]}
+            />
+          </View>
+        </View>
       </View>
-      <Animated.Text key={`m${rebote}`} entering={entrada('suave', 0, 240)} style={[T.subtitulo, { textAlign: 'center' }]} accessibilityLiveRegion="polite">
-        {accion?.mensaje ?? '¿Qué hacemos hoy?'}
-      </Animated.Text>
+
+      <View style={[styles.escenario, { backgroundColor: durmiendo ? C.lavanda : C.rosaHero }]}>
+        {jugando ? (
+          <View style={styles.zonaJuego}>
+            <Text style={[T.notaFuerte, { color: C.tinta }]}>
+              Manzanas atrapadas: {atrapadas} / {META_JUEGO}
+            </Text>
+            <View style={styles.carrilesJuego}>
+              {[0, 1, 2].map((pos) => (
+                <View key={pos} style={styles.carril}>
+                  {posicionManzana === pos ? (
+                    <Pressable
+                      onPress={atraparManzana}
+                      accessibilityRole="button"
+                      accessibilityLabel="Atrapar manzana"
+                      style={({ pressed }) => [styles.botonManzana, pressed && hundido]}>
+                      <Text style={styles.emojiManzana}>🍎</Text>
+                      <Text style={[T.notaFuerte, { color: C.tinta }]}>¡Tocar!</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+            <Image source={SPRITES_AJO.colegio} style={styles.ajoMini} contentFit="contain" accessibilityLabel="Ajo jugando" />
+          </View>
+        ) : (
+          <Image
+            source={durmiendo ? SPRITES_AJO.sinConexion : sprite}
+            style={styles.ajoJuego}
+            contentFit="contain"
+            accessibilityLabel="Ajo"
+          />
+        )}
+      </View>
+
+      <Text style={[T.cuerpoFuerte, { textAlign: 'center' }]} accessibilityLiveRegion="polite">
+        {mensaje}
+      </Text>
+
       <View style={styles.acciones}>
-        {ACCIONES.map((a) => (
-          <Pressable
-            key={a.id}
-            onPress={() => hacer(a)}
-            accessibilityRole="button"
-            accessibilityLabel={a.texto}
-            style={({ pressed }) => [styles.accion, pressed && hundido]}>
-            <Icono nombre={a.icono} tam={22} color={C.tinta} />
-            <Text style={[T.notaFuerte, { color: C.tinta, textAlign: 'center' }]}>{a.texto}</Text>
-          </Pressable>
-        ))}
+        <Pressable
+          onPress={saludar}
+          accessibilityRole="button"
+          accessibilityLabel="Saludar a Ajo"
+          style={({ pressed }) => [styles.accion, { backgroundColor: C.menta }, pressed && hundido]}>
+          <Icono nombre="hand-left-outline" tam={22} color={C.tinta} />
+          <Text style={[T.notaFuerte, { color: C.tinta, textAlign: 'center' }]}>Saludar</Text>
+        </Pressable>
+
+        <Pressable
+          onPress={iniciarJuego}
+          disabled={!puedeJugar}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !puedeJugar }}
+          accessibilityLabel="Jugar para conseguir manzanas"
+          style={({ pressed }) => [
+            styles.accion,
+            puedeJugar && { backgroundColor: C.amarillo },
+            !puedeJugar && styles.accionInactiva,
+            pressed && puedeJugar && hundido,
+          ]}>
+          <Icono nombre="game-controller-outline" tam={22} color={C.tinta} />
+          <Text style={[T.notaFuerte, { color: C.tinta, textAlign: 'center' }]}>
+            {descanso < 100 ? 'Jugar (cansado)' : 'Jugar (+🍎)'}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={dormir}
+          disabled={!puedeDormir}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !puedeDormir }}
+          accessibilityLabel="Dormir para recuperar descanso"
+          style={({ pressed }) => [
+            styles.accion,
+            puedeDormir && { backgroundColor: C.celeste },
+            !puedeDormir && styles.accionInactiva,
+            pressed && puedeDormir && hundido,
+          ]}>
+          <Icono nombre="moon-outline" tam={22} color={C.tinta} />
+          <Text style={[T.notaFuerte, { color: C.tinta, textAlign: 'center' }]}>
+            {durmiendo ? 'Durmiendo…' : descanso >= 100 ? 'Descansado' : 'Dormir'}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={comer}
+          disabled={!puedeComer}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !puedeComer }}
+          accessibilityLabel={`Darle una manzana (${manzanas} disponibles)`}
+          style={({ pressed }) => [
+            styles.accion,
+            puedeComer && { backgroundColor: C.rosaHero },
+            !puedeComer && styles.accionInactiva,
+            pressed && puedeComer && hundido,
+          ]}>
+          <Icono nombre="nutrition-outline" tam={22} color={C.tinta} />
+          <Text style={[T.notaFuerte, { color: C.tinta, textAlign: 'center' }]}>Comer ({manzanas})</Text>
+        </Pressable>
       </View>
-      <Text style={[T.notaFuerte, { textAlign: 'center', color: C.texto }]}>❤ Corazones de Ajo: {corazones}</Text>
     </View>
   );
 }
@@ -368,6 +566,29 @@ const styles = StyleSheet.create({
   },
   ajoCentro: { width: 96, height: 86 },
   ajoJuego: { width: 150, height: 135 },
+  ajoMini: { width: 76, height: 68 },
+  estadoTamagotchi: { gap: E.s },
+  filaIndicadores: { flexDirection: 'row', flexWrap: 'wrap', gap: E.s, justifyContent: 'space-between' },
+  insigniaJuego: {
+    ...neo(C.superficie, N.sombraS, R.m),
+    borderWidth: N.bordeS,
+    paddingHorizontal: E.m,
+    paddingVertical: E.xs,
+    flexGrow: 1,
+    alignItems: 'center',
+  },
+  zonaJuego: { flex: 1, width: '100%', padding: E.m, alignItems: 'center', justifyContent: 'space-between' },
+  carrilesJuego: { flexDirection: 'row', width: '100%', justifyContent: 'space-around', alignItems: 'center', minHeight: 84 },
+  carril: { width: 88, height: 80, alignItems: 'center', justifyContent: 'center' },
+  botonManzana: {
+    ...neo(C.amarillo, N.sombraS, R.m),
+    borderWidth: N.bordeS,
+    paddingHorizontal: E.m,
+    paddingVertical: E.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emojiManzana: { fontSize: 26, lineHeight: 30 },
   segmentos: { flexDirection: 'row', gap: E.s, alignSelf: 'center', flexWrap: 'wrap', justifyContent: 'center' },
   segmento: { ...neo(C.superficie, N.sombraS, R.pill), borderWidth: N.bordeS, paddingHorizontal: E.l, paddingVertical: E.s },
   segmentoActivo: { backgroundColor: C.violeta },
@@ -386,10 +607,13 @@ const styles = StyleSheet.create({
     ...neo(C.superficie, N.sombraS, R.m),
     borderWidth: N.bordeS,
     flexGrow: 1,
-    flexBasis: 120,
+    flexBasis: 115,
     alignItems: 'center',
     gap: E.xs,
     paddingVertical: E.m,
     paddingHorizontal: E.s,
+  },
+  accionInactiva: {
+    opacity: 0.45,
   },
 });
