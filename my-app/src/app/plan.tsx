@@ -101,9 +101,17 @@ export default function PlanScreen() {
   return (
     <Pantalla ancho={1000}>
       <Encabezado
-        titulo="Plan de bienestar"
+        titulo={espacio.esCiudad ? 'Agenda cultural y deportiva' : 'Plan de bienestar'}
         subtitulo={`Deportes, arte, salud y más: lo que ofrece ${nombre}.`}
-        accion={<Boton texto="Mi institución" icono="arrow-back" variante="fantasma" pequeno onPress={() => router.push('/espacio')} />}
+        accion={
+          <Boton
+            texto={espacio.esCiudad ? 'Eventos' : 'Mi institución'}
+            icono="arrow-back"
+            variante="fantasma"
+            pequeno
+            onPress={() => router.push('/espacio')}
+          />
+        }
       />
 
       <View style={{ gap: E.m }}>

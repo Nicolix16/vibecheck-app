@@ -130,29 +130,34 @@ public static class InstitucionEndpoints
             return Results.Ok(modulos);
         });
 
-        // Línea propia: la fuente es la institución y la fecha es hoy; sigue el semáforo de vigencia.
+        // Línea propia (o de la ciudad si la administra la Alcaldía): sigue el semáforo de vigencia.
         inst.MapPost("/servicios", async (NuevoServicioInstitucional req, HttpContext http, AppDb db, TimeProvider reloj, IHubContext<VerificadorHub> hub) =>
         {
             if (ValidarServicio(req) is { } error) return Results.BadRequest(error);
             var institucion = await db.Instituciones.FindAsync(Id(http));
+            var esCiudad = institucion!.Codigo == PublicEndpoints.CodigoCiudad;
 
             var servicio = new Servicio
             {
                 Nombre = req.Nombre.Trim(),
-                Entidad = institucion!.Nombre,
-                Descripcion = string.IsNullOrWhiteSpace(req.Descripcion) ? "Línea de bienestar institucional." : req.Descripcion.Trim(),
-                Categoria = CategoriaServicio.BienestarInstitucional,
+                Entidad = institucion.Nombre,
+                Descripcion = string.IsNullOrWhiteSpace(req.Descripcion)
+                    ? (esCiudad ? "Línea de orientación municipal." : "Línea de bienestar institucional.")
+                    : req.Descripcion.Trim(),
+                Categoria = esCiudad
+                    ? (string.IsNullOrWhiteSpace(req.Direccion) ? CategoriaServicio.LineaTelefonica : CategoriaServicio.CentroEscucha)
+                    : CategoriaServicio.BienestarInstitucional,
                 Telefono = SoloDigitos(req.Telefono),
                 WhatsApp = NormalizarWhatsApp(req.WhatsApp),
                 Direccion = string.IsNullOrWhiteSpace(req.Direccion) ? null : req.Direccion.Trim(),
                 Horario = req.Horario.Trim(),
                 Necesidades = Horario.Es24x7(req.Horario) ? "HablarAhora,Orientacion,Informacion,Actividades" : "Orientacion,Informacion,Actividades",
                 Publicos = "ParaMi,UnAmigo,Docente",
-                FuenteNombre = $"Registro institucional – {institucion.Nombre}",
+                FuenteNombre = esCiudad ? $"Directorio oficial – {institucion.Nombre}" : $"Registro institucional – {institucion.Nombre}",
                 FechaVerificacion = DateOnly.FromDateTime(HoraColombia.Ahora(reloj)),
-                VerificadoPor = $"Bienestar · {institucion.Nombre}",
+                VerificadoPor = esCiudad ? institucion.Nombre : $"Bienestar · {institucion.Nombre}",
                 EsDemo = institucion.EsDemo,
-                InstitucionId = institucion.Id,
+                InstitucionId = esCiudad ? null : institucion.Id,
             };
             db.Servicios.Add(servicio);
             await db.SaveChangesAsync();
@@ -161,27 +166,63 @@ public static class InstitucionEndpoints
             return Results.Created($"/api/servicios/{servicio.Id}", ServicioVista.Crear(servicio, HoraColombia.Ahora(reloj), 0));
         });
 
+        inst.MapPut("/servicios/{id:int}", async (int id, NuevoServicioInstitucional req, HttpContext http, AppDb db, TimeProvider reloj, IHubContext<VerificadorHub> hub) =>
+        {
+            if (ValidarServicio(req) is { } error) return Results.BadRequest(error);
+            var institucion = await db.Instituciones.FindAsync(Id(http));
+            var esCiudad = institucion!.Codigo == PublicEndpoints.CodigoCiudad;
+            var servicio = await db.Servicios.FirstOrDefaultAsync(s =>
+                s.Id == id && s.Activo && (esCiudad ? s.InstitucionId == null : s.InstitucionId == institucion.Id));
+            if (servicio is null) return Results.NotFound();
+
+            servicio.Nombre = req.Nombre.Trim();
+            servicio.Descripcion = string.IsNullOrWhiteSpace(req.Descripcion)
+                ? (esCiudad ? "Línea de orientación municipal." : "Línea de bienestar institucional.")
+                : req.Descripcion.Trim();
+            servicio.Telefono = SoloDigitos(req.Telefono);
+            servicio.WhatsApp = NormalizarWhatsApp(req.WhatsApp);
+            servicio.Direccion = string.IsNullOrWhiteSpace(req.Direccion) ? null : req.Direccion.Trim();
+            servicio.Horario = req.Horario.Trim();
+            servicio.Necesidades = Horario.Es24x7(req.Horario) ? "HablarAhora,Orientacion,Informacion,Actividades" : "Orientacion,Informacion,Actividades";
+            servicio.FechaVerificacion = DateOnly.FromDateTime(HoraColombia.Ahora(reloj));
+            if (string.IsNullOrWhiteSpace(servicio.VerificadoPor))
+                servicio.VerificadoPor = esCiudad ? institucion.Nombre : $"Bienestar · {institucion.Nombre}";
+            if (servicio.FuenteNombre == "Pendiente de verificación")
+                servicio.FuenteNombre = esCiudad ? $"Directorio oficial – {institucion.Nombre}" : $"Registro institucional – {institucion.Nombre}";
+
+            await db.SaveChangesAsync();
+            await hub.Clients.All.SendAsync(VerificadorHub.ServicioActualizado, servicio.Id);
+            await AvisarEspacio(hub, institucion.Codigo);
+            return Results.Ok(ServicioVista.Crear(servicio, HoraColombia.Ahora(reloj), 0));
+        });
+
         inst.MapPost("/servicios/{id:int}/reconfirmar", async (int id, HttpContext http, AppDb db, TimeProvider reloj, IHubContext<VerificadorHub> hub) =>
         {
-            var instId = Id(http);
-            var servicio = await db.Servicios.FirstOrDefaultAsync(s => s.Id == id && s.InstitucionId == instId && s.Activo);
+            var institucion = await db.Instituciones.FindAsync(Id(http));
+            var esCiudad = institucion!.Codigo == PublicEndpoints.CodigoCiudad;
+            var servicio = await db.Servicios.FirstOrDefaultAsync(s =>
+                s.Id == id && s.Activo && (esCiudad ? s.InstitucionId == null : s.InstitucionId == institucion.Id));
             if (servicio is null) return Results.NotFound();
             servicio.FechaVerificacion = DateOnly.FromDateTime(HoraColombia.Ahora(reloj));
+            if (string.IsNullOrWhiteSpace(servicio.VerificadoPor))
+                servicio.VerificadoPor = esCiudad ? institucion.Nombre : $"Bienestar · {institucion.Nombre}";
             await db.SaveChangesAsync();
             await hub.Clients.All.SendAsync(VerificadorHub.ServicioActualizado, id);
-            await AvisarEspacio(hub, await CodigoDe(db, instId));
+            await AvisarEspacio(hub, institucion.Codigo);
             return Results.NoContent();
         });
 
         inst.MapDelete("/servicios/{id:int}", async (int id, HttpContext http, AppDb db, IHubContext<VerificadorHub> hub) =>
         {
-            var instId = Id(http);
-            var servicio = await db.Servicios.FirstOrDefaultAsync(s => s.Id == id && s.InstitucionId == instId);
+            var institucion = await db.Instituciones.FindAsync(Id(http));
+            var esCiudad = institucion!.Codigo == PublicEndpoints.CodigoCiudad;
+            var servicio = await db.Servicios.FirstOrDefaultAsync(s =>
+                s.Id == id && (esCiudad ? s.InstitucionId == null : s.InstitucionId == institucion.Id));
             if (servicio is null) return Results.NotFound();
             servicio.Activo = false;
             await db.SaveChangesAsync();
             await hub.Clients.All.SendAsync(VerificadorHub.ServicioActualizado, id);
-            await AvisarEspacio(hub, await CodigoDe(db, instId));
+            await AvisarEspacio(hub, institucion.Codigo);
             return Results.NoContent();
         });
 
@@ -250,6 +291,23 @@ public static class InstitucionEndpoints
             await AvisarEspacio(hub, institucion.Codigo);
             return Results.Created($"/api/instituciones/{institucion.Codigo}",
                 new ActividadDto(act.Id, act.Titulo, act.Descripcion, act.Fecha, act.Lugar, act.EsDemo));
+        });
+
+        inst.MapPut("/actividades/{id:int}", async (int id, NuevaActividad req, HttpContext http, AppDb db, IHubContext<VerificadorHub> hub) =>
+        {
+            if (string.IsNullOrWhiteSpace(req.Titulo) || string.IsNullOrWhiteSpace(req.Lugar))
+                return Results.BadRequest("Título y lugar son obligatorios.");
+            var instId = Id(http);
+            var act = await db.Actividades.FirstOrDefaultAsync(a => a.Id == id && a.InstitucionId == instId);
+            if (act is null) return Results.NotFound();
+
+            act.Titulo = req.Titulo.Trim();
+            act.Descripcion = req.Descripcion?.Trim() ?? "";
+            act.Fecha = req.Fecha;
+            act.Lugar = req.Lugar.Trim();
+            await db.SaveChangesAsync();
+            await AvisarEspacio(hub, await CodigoDe(db, instId));
+            return Results.Ok(new ActividadDto(act.Id, act.Titulo, act.Descripcion, act.Fecha, act.Lugar, act.EsDemo));
         });
 
         inst.MapDelete("/actividades/{id:int}", async (int id, HttpContext http, AppDb db, IHubContext<VerificadorHub> hub) =>

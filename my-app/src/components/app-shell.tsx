@@ -25,8 +25,9 @@ const NAV: { href: Ruta; label: string; icono: IconoNav; color: string }[] = [
   { href: '/guias', label: 'Guías', icono: 'file-document', color: '#2BA59B' },
 ];
 
-/** Aparece solo cuando el QR de una institución abrió su espacio. */
-const NAV_ESPACIO = { href: '/espacio' as Ruta, label: 'Mi institución', icono: 'school' as IconoNav, color: '#3B6FD8' };
+/** En la vista por defecto muestra los eventos de la ciudad; en un colegio/universidad muestra «Mi institución». */
+const NAV_CIUDAD = { href: '/espacio' as Ruta, label: 'Eventos', icono: 'calendar-star' as IconoNav, color: '#3B6FD8' };
+const NAV_INSTITUCION = { href: '/espacio' as Ruta, label: 'Mi institución', icono: 'school' as IconoNav, color: '#3B6FD8' };
 
 const ANCHO_PANEL = 220;
 const ANCHO_PANEL_COLAPSADO = 76;
@@ -38,7 +39,8 @@ export default function AppShell() {
   const [ayuda, setAyuda] = useState(false);
   const [colapsado, setColapsado] = useState(false); // solo presentación del panel lateral
   const espacio = useEspacio();
-  const nav = espacio.datos ? [NAV[0], NAV_ESPACIO, ...NAV.slice(1)] : NAV;
+  const itemEspacio = espacio.esInstitucion ? NAV_INSTITUCION : NAV_CIUDAD;
+  const nav = [NAV[0], itemEspacio, ...NAV.slice(1)];
 
   const activo = (href: Ruta) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
 
@@ -49,7 +51,7 @@ export default function AppShell() {
           <View style={[styles.panelCabecera, colapsado && { flexDirection: 'column', gap: E.m }]}>
             <Pressable onPress={() => router.push('/')} accessibilityRole="link" accessibilityLabel="VibeCheck, ir al inicio">
               <Text style={[styles.marca, colapsado && styles.marcaColapsada]}>{colapsado ? 'V' : 'VibeCheck'}</Text>
-              {!colapsado && espacio.datos && (
+              {!colapsado && espacio.esInstitucion && espacio.datos && (
                 <Text style={styles.espacioNombre} numberOfLines={2}>
                   {espacio.datos.nombre}
                 </Text>
@@ -122,7 +124,7 @@ export default function AppShell() {
       <View style={styles.cabecera}>
         <Pressable onPress={() => router.push('/')} accessibilityRole="link" accessibilityLabel="VibeCheck, ir al inicio">
           <Text style={styles.marcaMovil}>VibeCheck</Text>
-          {espacio.datos && (
+          {espacio.esInstitucion && espacio.datos && (
             <Text style={styles.espacioNombre} numberOfLines={1}>
               {espacio.datos.nombre}
             </Text>
@@ -166,7 +168,7 @@ export default function AppShell() {
                 <MaterialCommunityIcons name={n.icono} size={22} color={n.color} />
               </View>
               <Text style={[styles.tabTexto, a && { fontFamily: F.textoFuerte }]} numberOfLines={1}>
-                {n.href === '/espacio' ? 'Institución' : n.label}
+                {n.href === '/espacio' ? (espacio.esInstitucion ? 'Institución' : 'Eventos') : n.label}
               </Text>
             </Pressable>
           );

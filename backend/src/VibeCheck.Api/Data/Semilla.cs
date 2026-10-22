@@ -142,7 +142,15 @@ public static class Semilla
                 EsDemo = true,
             });
 
-        // Instituciones ficticias, cada una con su propio administrador (credenciales SOLO de demostración, en README).
+        // Espacio por defecto de la ciudad (Alcaldía de Villavicencio) e instituciones educativas de demostración.
+        var ciudad = new Institucion
+        {
+            Codigo = Endpoints.PublicEndpoints.CodigoCiudad,
+            Nombre = "Alcaldía de Villavicencio",
+            Tipo = "Ciudad",
+            Modulos = "Respiracion,Pendientes,CuidarAjo",
+            EsDemo = false,
+        };
         var colegio = new Institucion
         {
             Codigo = "COL-DEMO-01",
@@ -159,6 +167,22 @@ public static class Semilla
         };
 
         var manana = hoy.AddDays(1).ToDateTime(new TimeOnly(15, 0));
+        ciudad.Actividades.Add(new Actividad
+        {
+            Titulo = "Taller municipal: primeros auxilios emocionales",
+            Descripcion = "Jornada abierta para jóvenes sobre escucha activa y rutas de apoyo de la ciudad.",
+            Fecha = manana,
+            Lugar = "Biblioteca Germán Arciniegas",
+            EsDemo = true,
+        });
+        ciudad.Actividades.Add(new Actividad
+        {
+            Titulo = "Jornada de bienestar joven al parque",
+            Descripcion = "Actividades culturales, deportivas y puntos de orientación de la Alcaldía.",
+            Fecha = manana.AddDays(3),
+            Lugar = "Parque Los Fundadores",
+            EsDemo = true,
+        });
         colegio.Actividades.Add(new Actividad
         {
             Titulo = "Taller: ¿dónde busco información confiable?",
@@ -173,14 +197,15 @@ public static class Semilla
             Fecha = manana.AddDays(2),
             Lugar = "Plazoleta central (ficticia)",
         });
-        db.Instituciones.AddRange(colegio, universidad);
+        db.Instituciones.AddRange(ciudad, colegio, universidad);
         db.SaveChanges();
 
         db.Administradores.AddRange(
+            Endpoints.InstitucionEndpoints.CrearAdmin(ciudad.Id, "alcaldia@villavicencio.gov.co", "Secretaría de Salud y Juventud · Villavicencio", "alcaldia-demo"),
             Endpoints.InstitucionEndpoints.CrearAdmin(colegio.Id, "bienestar@colegio-demo.test", "Coordinación de Bienestar (demo)", "colegio-demo"),
             Endpoints.InstitucionEndpoints.CrearAdmin(universidad.Id, "bienestar@universidad-demo.test", "Oficina de Bienestar (demo)", "universidad-demo"));
 
-        // Planes de bienestar ficticios: cada institución ofrece cosas distintas.
+        // Planes de bienestar: oferta de la ciudad y de cada institución educativa.
         void Plan(Institucion inst, params (string Nombre, string Categoria, string Horario, string Lugar, string? Inscripcion)[] ofertas)
         {
             var orden = 0;
@@ -196,6 +221,11 @@ public static class Semilla
                     Orden = orden++,
                 });
         }
+        Plan(ciudad,
+            ("Actividad física al aire libre", "Deportes", "M,J 17:00-18:30", "Parque Los Fundadores", "Entrada libre"),
+            ("Taller de música y joropo", "Arte y cultura", "V 15:00-17:00", "CORCUMVI", "Inscripción gratuita"),
+            ("Círculo de escucha joven", "Salud y bienestar", "X 16:00-17:30", "Casa de la Juventud", "Entrada libre"),
+            ("Club de lectura municipal", "Recreación", "S 10:00-12:00", "Biblioteca Germán Arciniegas", null));
         Plan(colegio,
             ("Natación", "Deportes", "L,X 14:00-15:30", "Piscina (ficticia)", "Con el profesor de educación física"),
             ("Taekwondo", "Deportes", "M,J 15:00-16:30", "Gimnasio cubierto (ficticio)", null),

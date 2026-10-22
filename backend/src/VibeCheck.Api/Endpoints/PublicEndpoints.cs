@@ -219,6 +219,7 @@ public static class PublicEndpoints
     }
 
     public const int MaxSugerencia = 500;
+    public const string CodigoCiudad = "CIUDAD";
 
     public static async Task<List<OfertaDto>> Plan(AppDb db, TimeProvider reloj, int institucionId)
     {
@@ -250,13 +251,14 @@ public static class PublicEndpoints
             .FirstOrDefaultAsync(i => i.Codigo == codigo.Trim().ToUpper());
         if (inst is null) return null;
 
+        var esCiudad = inst.Codigo == CodigoCiudad;
         var actividades = inst.Actividades
             .Where(a => !soloFuturas || a.Fecha >= hoy)
             .OrderBy(a => a.Fecha)
             .Select(a => new ActividadDto(a.Id, a.Titulo, a.Descripcion, a.Fecha, a.Lugar, a.EsDemo))
             .ToList();
-        var servicios = (await ServiciosVista(db, reloj, inst.Id))
-            .Where(s => s.InstitucionId == inst.Id)
+        var servicios = (await ServiciosVista(db, reloj, esCiudad ? null : inst.Id))
+            .Where(s => esCiudad ? s.InstitucionId == null : s.InstitucionId == inst.Id)
             .OrderBy(s => s.ContactoOculto)
             .ThenBy(s => s.Nombre)
             .ToList();
