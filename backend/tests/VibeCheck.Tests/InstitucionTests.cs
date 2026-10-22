@@ -202,4 +202,79 @@ public class InstitucionTests(ApiFactory factory) : IClassFixture<ApiFactory>
             new NuevaInstitucion("Otra", "Colegio", "Alguien", "no-es-correo"), Json);
         Assert.Equal(HttpStatusCode.BadRequest, invalido.StatusCode);
     }
+
+    [Fact]
+    public async Task IN13_VistaPorDefecto_SoloMuestraNumerosAlcaldiaYPublicos_SinInstituciones()
+    {
+        var serviciosPorDefecto = (await _http.GetFromJsonAsync<List<ServicioDto>>("/api/servicios", Json))!;
+        var siemprePorDefecto = (await _http.GetFromJsonAsync<List<ServicioDto>>("/api/siempre-disponibles", Json))!;
+
+        Assert.Contains(serviciosPorDefecto, s => s.Entidad.Contains("Alcaldía de Villavicencio"));
+        Assert.Contains(siemprePorDefecto, s => s.Entidad.Contains("Alcaldía de Villavicencio"));
+        Assert.DoesNotContain(serviciosPorDefecto, s => s.InstitucionId is not null);
+        Assert.DoesNotContain(serviciosPorDefecto, s => s.Categoria == CategoriaServicio.BienestarInstitucional);
+        Assert.DoesNotContain(siemprePorDefecto, s => s.InstitucionId is not null);
+        Assert.DoesNotContain(siemprePorDefecto, s => s.Categoria == CategoriaServicio.BienestarInstitucional);
+    }
+
+    [Fact]
+    public async Task IN14_ApkPorInstitucion_DescargaApkUnicoYFirmadoPorCadaInstitucion()
+    {
+        var respCol = await _http.GetAsync("/api/instituciones/COL-DEMO-01/apk?qr=1");
+        var respUni = await _http.GetAsync("/api/instituciones/UNI-DEMO-01/apk?qr=1");
+        Assert.Equal(HttpStatusCode.OK, respCol.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, respUni.StatusCode);
+        Assert.Equal(ApkInstitucional.TipoContenido, respCol.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(ApkInstitucional.TipoContenido, respUni.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("vibecheck-col-demo-01.apk", respCol.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
+        Assert.Equal("vibecheck-uni-demo-01.apk", respUni.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
+
+        var bytesCol = await respCol.Content.ReadAsByteArrayAsync();
+        var bytesUni = await respUni.Content.ReadAsByteArrayAsync();
+        Assert.NotEqual(bytesCol, bytesUni);
+
+        using var zipCol = new System.IO.Compression.ZipArchive(new MemoryStream(bytesCol), System.IO.Compression.ZipArchiveMode.Read);
+        using var zipUni = new System.IO.Compression.ZipArchive(new MemoryStream(bytesUni), System.IO.Compression.ZipArchiveMode.Read);
+
+        Assert.NotNull(zipCol.GetEntry("AndroidManifest.xml"));
+        Assert.NotNull(zipCol.GetEntry("classes.dex"));
+        Assert.NotNull(zipCol.GetEntry("assets/webapp/index.html"));
+        Assert.Contains(zipCol.Entries, e => e.FullName.StartsWith("META-INF/", StringComparison.OrdinalIgnoreCase));
+
+        using var srCol = new StreamReader(zipCol.GetEntry("assets/webapp/institucion.json")!.Open());
+        using var srUni = new StreamReader(zipUni.GetEntry("assets/webapp/institucion.json")!.Open());
+        var jsonCol = await srCol.ReadToEndAsync();
+        var jsonUni = await srUni.ReadToEndAsync();
+        Assert.Contains("COL-DEMO-01", jsonCol);
+        Assert.Contains("UNI-DEMO-01", jsonUni);
+        Assert.DoesNotContain("UNI-DEMO-01", jsonCol);
+
+        using var msManifestCol = new MemoryStream();
+        await zipCol.GetEntry("AndroidManifest.xml")!.Open().CopyToAsync(msManifestCol);
+        using var msManifestUni = new MemoryStream();
+        await zipUni.GetEntry("AndroidManifest.xml")!.Open().CopyToAsync(msManifestUni);
+        Assert.NotEqual(msManifestCol.ToArray(), msManifestUni.ToArray());
+
+        Assert.Equal(HttpStatusCode.NotFound, (await _http.GetAsync("/api/instituciones/NO-EXISTE/apk")).StatusCode);
+    }
+
+    [Fact]
+    public async Task IN15_ActividadesBienestar_SeActualizanEnLineaSinRedescargarApk()
+    {
+        var admin = await Sesion(AdminColegio, "colegio-demo");
+        var nueva = new
+        {
+            Titulo = "Jornada de pausa activa en línea",
+            Descripcion = "Actividad sincronizada por internet",
+            Lugar = "Patio central",
+            Fecha = new DateTime(2026, 10, 25, 15, 0, 0, DateTimeKind.Utc),
+        };
+        var resp = await admin.PostAsJsonAsync("/api/inst/actividades", nueva, Json);
+        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
+
+        var espacio = (await _http.GetFromJsonAsync<InstitucionDto>("/api/instituciones/COL-DEMO-01", Json))!;
+        Assert.Contains(espacio.Actividades, a => a.Titulo == "Jornada de pausa activa en línea" && a.Lugar == "Patio central");
+        Assert.NotNull(espacio.ApkUrl);
+        Assert.Contains("/api/instituciones/COL-DEMO-01/apk", espacio.ApkUrl);
+    }
 }

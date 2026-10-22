@@ -20,7 +20,8 @@ public record InstitucionDto(
     IReadOnlyList<ActividadDto> Actividades,
     IReadOnlyList<ModuloInstitucional> Modulos,
     IReadOnlyList<ServicioDto> Servicios,
-    int ActividadesPlan = 0);
+    int ActividadesPlan = 0,
+    string? ApkUrl = null);
 public record OfertaDto(
     int Id,
     string Nombre,
@@ -56,8 +57,8 @@ public static class PublicEndpoints
                 .ToList();
         });
 
-        api.MapGet("/servicios/{id:int}", async (int id, AppDb db, TimeProvider reloj) =>
-            (await ServiciosVista(db, reloj)).FirstOrDefault(s => s.Id == id) is { } s
+        api.MapGet("/servicios/{id:int}", async (int id, AppDb db, TimeProvider reloj, string? inst) =>
+            (await ServiciosVista(db, reloj, await IdInstitucion(db, inst))).FirstOrDefault(s => s.Id == id) is { } s
                 ? Results.Ok(s)
                 : Results.NotFound());
 
@@ -125,9 +126,12 @@ public static class PublicEndpoints
             return Results.NoContent();
         });
 
-        // Configuración pública del espacio de una institución (lo que abre su QR).
-        api.MapGet("/instituciones/{codigo}", async (string codigo, AppDb db, TimeProvider reloj) =>
-            await Espacio(db, reloj, codigo) is { } dto ? Results.Ok(dto) : Results.NotFound());
+        // Configuración pública del espacio de una institución (se actualiza sola al conectarse a internet).
+        api.MapGet("/instituciones/{codigo}", async (string codigo, HttpContext http, AppDb db, TimeProvider reloj, IConfiguration config) =>
+        {
+            var baseApiUrl = ApkInstitucional.ResolverUrlBaseApi(http.Request, config);
+            return await Espacio(db, reloj, codigo, soloFuturas: true, baseApiUrl) is { } dto ? Results.Ok(dto) : Results.NotFound();
+        });
 
         // Plan de bienestar de la institución (oferta permanente: deportes, arte, salud…).
         api.MapGet("/instituciones/{codigo}/plan", async (string codigo, AppDb db, TimeProvider reloj) =>
@@ -162,18 +166,55 @@ public static class PublicEndpoints
             return Results.NoContent();
         });
 
-        api.MapGet("/instituciones/{codigo}/qr", async (string codigo, string? appUrl, AppDb db, IConfiguration config) =>
+        // Descarga directa del APK exclusivo de la institución (lo que entrega su código QR en el móvil).
+        api.MapGet("/instituciones/{codigo}/apk", async (
+            string codigo,
+            string? qr,
+            HttpContext http,
+            AppDb db,
+            TimeProvider reloj,
+            IConfiguration config,
+            IHubContext<VerificadorHub> hub) =>
         {
-            if (!await db.Instituciones.AnyAsync(i => i.Codigo == codigo.ToUpper()))
+            var baseApiUrl = ApkInstitucional.ResolverUrlBaseApi(http.Request, config);
+            var dto = await Espacio(db, reloj, codigo, soloFuturas: true, baseApiUrl);
+            if (dto is null) return Results.NotFound();
+
+            var id = (await IdInstitucion(db, dto.Codigo))!.Value;
+            var plan = await Plan(db, reloj, id);
+            var servicios = await ServiciosVista(db, reloj, id);
+
+            if (!string.IsNullOrWhiteSpace(qr))
+            {
+                db.Eventos.Add(new Evento
+                {
+                    Tipo = TipoEvento.QrEscaneado,
+                    InstitucionCodigo = dto.Codigo,
+                    CreadoEn = reloj.GetUtcNow().UtcDateTime,
+                });
+                await db.SaveChangesAsync();
+                await hub.Clients.All.SendAsync(VerificadorHub.MetricasCambiaron);
+            }
+
+            var apkBytes = ApkInstitucional.GenerarApk(dto, plan, servicios, baseApiUrl);
+            return Results.File(apkBytes, ApkInstitucional.TipoContenido, ApkInstitucional.NombreArchivo(dto.Codigo));
+        });
+
+        api.MapGet("/instituciones/{codigo}/qr", async (string codigo, string? appUrl, HttpContext http, AppDb db, IConfiguration config) =>
+        {
+            var normalizado = codigo.Trim().ToUpperInvariant();
+            if (!await db.Instituciones.AnyAsync(i => i.Codigo == normalizado))
                 return Results.NotFound();
 
-            var baseUrl = (appUrl ?? config["App:PublicUrl"] ?? "http://localhost:8081").TrimEnd('/');
-            // El QR abre la app ya configurada con el espacio de la institución (sin login).
-            var destino = $"{baseUrl}/espacio?inst={Uri.EscapeDataString(codigo.ToUpper())}&qr=1";
+            var baseApiUrl = !string.IsNullOrWhiteSpace(appUrl)
+                ? appUrl.TrimEnd('/')
+                : ApkInstitucional.ResolverUrlBaseApi(http.Request, config);
+            // Cada institución tiene su propio QR que descarga automáticamente el APK exclusivo de esa institución.
+            var destino = ApkInstitucional.UrlDescargaApk(baseApiUrl, normalizado, desdeQr: true);
             using var generador = new QRCodeGenerator();
             using var datos = generador.CreateQrCode(destino, QRCodeGenerator.ECCLevel.Q);
             var png = new PngByteQRCode(datos).GetGraphic(12);
-            return Results.File(png, "image/png");
+            return Results.File(png, "image/png", $"qr-{normalizado.ToLowerInvariant()}.png");
         });
     }
 
@@ -196,7 +237,12 @@ public static class PublicEndpoints
             ? null
             : await db.Instituciones.Where(i => i.Codigo == codigo.Trim().ToUpper()).Select(i => (int?)i.Id).FirstOrDefaultAsync();
 
-    public static async Task<InstitucionDto?> Espacio(AppDb db, TimeProvider reloj, string codigo, bool soloFuturas = true)
+    public static async Task<InstitucionDto?> Espacio(
+        AppDb db,
+        TimeProvider reloj,
+        string codigo,
+        bool soloFuturas = true,
+        string? baseApiUrl = null)
     {
         var hoy = HoraColombia.Ahora(reloj).Date;
         var inst = await db.Instituciones
@@ -215,7 +261,8 @@ public static class PublicEndpoints
             .ThenBy(s => s.Nombre)
             .ToList();
         var plan = await db.Ofertas.CountAsync(o => o.InstitucionId == inst.Id);
-        return new InstitucionDto(inst.Codigo, inst.Nombre, inst.Tipo, inst.EsDemo, actividades, ModulosDe(inst), servicios, plan);
+        var apkUrl = baseApiUrl is null ? null : ApkInstitucional.UrlDescargaApk(baseApiUrl, inst.Codigo, desdeQr: true);
+        return new InstitucionDto(inst.Codigo, inst.Nombre, inst.Tipo, inst.EsDemo, actividades, ModulosDe(inst), servicios, plan, apkUrl);
     }
 
     public static IReadOnlyList<ModuloInstitucional> ModulosDe(Institucion inst) =>
@@ -233,7 +280,9 @@ public static class PublicEndpoints
             .ToDictionaryAsync(x => x.Key, x => x.Total);
 
         var servicios = await db.Servicios
-            .Where(s => s.Activo && (todas || s.InstitucionId == null || s.InstitucionId == institucionId))
+            .Where(s => s.Activo && (todas
+                || (s.InstitucionId == null && s.Categoria != CategoriaServicio.BienestarInstitucional)
+                || (institucionId != null && s.InstitucionId == institucionId)))
             .AsNoTracking()
             .ToListAsync();
         return servicios

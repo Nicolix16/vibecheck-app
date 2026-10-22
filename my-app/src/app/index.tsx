@@ -26,8 +26,9 @@ export default function Inicio() {
     api
       .siempreDisponibles()
       .then((l) => {
-        const conTelefono = l.filter((s) => s.telefono && s.ciudad !== 'Nacional');
-        const nacionales = l.filter((s) => s.telefono && s.ciudad === 'Nacional');
+        const publicas = l.filter((s) => s.categoria !== 'BienestarInstitucional');
+        const conTelefono = publicas.filter((s) => s.telefono && s.ciudad !== 'Nacional');
+        const nacionales = publicas.filter((s) => s.telefono && s.ciudad === 'Nacional');
         const elegidas = [...conTelefono, ...nacionales].slice(0, 2);
         if (elegidas.length > 0) setLineas(elegidas);
       })
@@ -110,13 +111,15 @@ export default function Inicio() {
             <Text style={styles.tarjetaTitulo} accessibilityRole="header">
               Líneas de apoyo directas
             </Text>
-            <Text style={T.nota}>Atienden 24/7. Te contesta una persona.</Text>
+            <Text style={T.nota}>Líneas de la Alcaldía y nacionales · 24/7. Te contesta una persona.</Text>
           </View>
           {lineas.map((l) => (
             <View key={l.id} style={styles.linea}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={styles.lineaNombre}>{l.nombre}</Text>
-                <Text style={styles.lineaTel}>{formatearTelefono(l.telefono!)}</Text>
+                <Text style={styles.lineaTel}>
+                  {formatearTelefono(l.telefono!)} · {l.entidad}
+                </Text>
               </View>
               <Pressable
                 onPress={() => llamar(l)}

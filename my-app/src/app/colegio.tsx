@@ -2,7 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Ajo } from '@/components/ajo';
 import { SugerenciaModal } from '@/components/modales';
@@ -173,8 +173,8 @@ function Panel({ sesion, onCerrar }: { sesion: SesionInstitucion; onCerrar: () =
     return <Pantalla ancho={960}>{error ? <Aviso tono="error" texto={error} /> : <Cargando texto="Cargando tu panel…" />}</Pantalla>;
   }
 
-  const appUrl = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'http://localhost:8081';
-  const enlace = `${appUrl}/espacio?inst=${datos.codigo}`;
+  const urlApk = datos.apkUrl ?? api.apkUrl(datos.codigo);
+  const urlQr = api.qrUrl(datos.codigo);
 
   return (
     <Pantalla ancho={1040}>
@@ -185,17 +185,20 @@ function Panel({ sesion, onCerrar }: { sesion: SesionInstitucion; onCerrar: () =
       />
 
       <View style={[styles.columnas, amplio && { flexDirection: 'row' }]}>
-        <Tarjeta style={[styles.qr, amplio && { width: 300 }]}>
-          <Text style={styles.titulo}>Tu QR</Text>
-          <Image source={{ uri: api.qrUrl(datos.codigo, appUrl) }} style={styles.qrImagen} contentFit="contain" accessibilityLabel={`Código QR de ${datos.nombre}`} />
+        <Tarjeta style={[styles.qr, amplio && { width: 320 }]}>
+          <Text style={styles.titulo}>QR de tu institución (APK)</Text>
+          <Image source={{ uri: urlQr }} style={styles.qrImagen} contentFit="contain" accessibilityLabel={`Código QR para descargar el APK de ${datos.nombre}`} />
           <Text style={[T.nota, { textAlign: 'center' }]} selectable>
-            {enlace}
+            {urlApk}
           </Text>
           <View style={styles.filaBotones}>
-            <Boton texto="Ver como estudiante" icono="eye-outline" pequeno onPress={() => router.push({ pathname: '/espacio', params: { inst: datos.codigo } })} />
-            <Boton texto="Descargar" icono="download-outline" variante="secundario" pequeno onPress={() => Linking.openURL(api.qrUrl(datos.codigo, appUrl))} />
+            <Boton texto="Descargar APK" icono="phone-portrait-outline" pequeno onPress={() => Linking.openURL(urlApk)} />
+            <Boton texto="Descargar QR" icono="download-outline" variante="secundario" pequeno onPress={() => Linking.openURL(urlQr)} />
+            <Boton texto="Ver como estudiante" icono="eye-outline" variante="fantasma" pequeno onPress={() => router.push({ pathname: '/espacio', params: { inst: datos.codigo } })} />
           </View>
-          <Text style={[T.nota, { textAlign: 'center' }]}>Se actualiza solo: lo que actives aquí aparece al escanearlo.</Text>
+          <Text style={[T.nota, { textAlign: 'center' }]}>
+            Cada institución tiene su propio QR y su propio APK. Al escanearlo desde el móvil se descarga automáticamente la app de {datos.nombre}, y las próximas actividades se actualizan solas al conectarse a internet.
+          </Text>
         </Tarjeta>
 
         <View style={{ flex: 1, alignSelf: 'stretch' }}>
@@ -573,6 +576,9 @@ function Actividades({ datos, token, onCambio }: { datos: Institucion; token: st
 
   return (
     <Seccion titulo="Actividades de bienestar">
+      <Text style={T.secundario}>
+        Las próximas actividades que publiques aquí se sincronizan automáticamente en la app de tus estudiantes al conectarse a internet, sin que tengan que volver a descargar la aplicación.
+      </Text>
       {datos.actividades.length > 0 && (
         <View style={styles.tabla}>
           {datos.actividades.map((a, i) => (

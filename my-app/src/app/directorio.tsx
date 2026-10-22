@@ -10,6 +10,7 @@ import { ReporteModal } from '@/components/modales';
 import { ServicioCard, VIGENCIA } from '@/components/servicio-card';
 import { Aviso, Boton, Buscador, Cargando, Chip, Desplegable, Encabezado, Estado, Pantalla } from '@/components/ui';
 import { C, E, T } from '@/constants/theme';
+import { useEspacio } from '@/context/espacio';
 import { obtenerServicios, type Categoria, type EstadoVigencia, type Servicio } from '@/lib/api';
 import { formatearFecha } from '@/lib/contacto';
 
@@ -29,6 +30,7 @@ const LEYENDA: { estado: EstadoVigencia; detalle: string }[] = [
 ];
 
 export default function Directorio() {
+  const espacio = useEspacio();
   const [servicios, setServicios] = useState<Servicio[] | null>(null);
   const [guardadoEn, setGuardadoEn] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,23 +52,29 @@ export default function Directorio() {
       .catch(() => setError('No pudimos cargar el directorio. Revisa tu conexión o usa «Ayuda ya».'));
   }, []);
 
-  useEffect(cargar, [cargar]);
+  useEffect(cargar, [cargar, espacio.codigo]);
+
+  const categoriasVisibles = useMemo(
+    () => (espacio.datos ? CATEGORIAS : CATEGORIAS.filter((c) => c.valor !== 'BienestarInstitucional')),
+    [espacio.datos]
+  );
 
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
     return (servicios ?? []).filter(
       (s) =>
+        (espacio.datos || s.categoria !== 'BienestarInstitucional') &&
         (!soloAbiertos || s.abiertoAhora) &&
         (categoria === 'Todas' || s.categoria === categoria) &&
         (!q || `${s.nombre} ${s.entidad} ${s.descripcion}`.toLowerCase().includes(q))
     );
-  }, [servicios, soloAbiertos, categoria, busqueda]);
+  }, [servicios, espacio.datos, soloAbiertos, categoria, busqueda]);
 
   const chips = (
     <>
       <Chip texto="Abierto ahora" icono="time-outline" activo={soloAbiertos} onPress={() => setSoloAbiertos(!soloAbiertos)} />
       <View style={styles.divisor} />
-      {CATEGORIAS.map((c) => (
+      {categoriasVisibles.map((c) => (
         <Chip key={c.valor} texto={c.texto} activo={categoria === c.valor} onPress={() => setCategoria(c.valor)} />
       ))}
     </>

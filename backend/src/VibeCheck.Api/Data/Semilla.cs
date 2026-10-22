@@ -82,17 +82,6 @@ public static class Semilla
             },
             new Servicio
             {
-                Nombre = "Bienestar Institucional – Universidad de los Llanos",
-                Entidad = "Universidad de los Llanos",
-                Descripcion = "Acompañamiento a la comunidad universitaria. Pendiente de confirmar canales.",
-                Categoria = CategoriaServicio.BienestarInstitucional,
-                Horario = "L-V 08:00-17:00",
-                Necesidades = "Orientacion,Informacion,Actividades",
-                Publicos = "ParaMi,Docente",
-                FuenteNombre = "Pendiente de verificación",
-            },
-            new Servicio
-            {
                 Nombre = "Urgencias – Hospital Departamental de Villavicencio",
                 Entidad = "Red pública del Meta",
                 Descripcion = "Atención de urgencias. Pendiente de confirmar canales.",
@@ -103,11 +92,11 @@ public static class Semilla
                 FuenteNombre = "Pendiente de verificación",
             },
 
-            // ---------- Ficticios para demostrar la vigencia ----------
+            // ---------- Ficticios para demostrar la vigencia (solo servicios públicos/municipales, nunca institucionales en la vista por defecto) ----------
             new Servicio
             {
                 Nombre = "[Demo] Centro de Escucha Comunitario",
-                Entidad = "Entidad ficticia",
+                Entidad = "Alcaldía de Villavicencio (demo)",
                 Descripcion = "Servicio ficticio para pruebas: orientación presencial y actividades.",
                 Categoria = CategoriaServicio.CentroEscucha,
                 Telefono = "6080000001",
@@ -122,10 +111,10 @@ public static class Semilla
             },
             new Servicio
             {
-                Nombre = "[Demo] Bienestar Universitario",
-                Entidad = "Universidad ficticia",
+                Nombre = "[Demo] Línea de Orientación Municipal",
+                Entidad = "Alcaldía de Villavicencio (demo)",
                 Descripcion = "Servicio ficticio para pruebas: verificado hace más de 30 días.",
-                Categoria = CategoriaServicio.BienestarInstitucional,
+                Categoria = CategoriaServicio.LineaTelefonica,
                 Telefono = "6080000002",
                 WhatsApp = "570000000002",
                 Horario = "L-V 07:00-19:00; S 08:00-12:00",
@@ -225,24 +214,42 @@ public static class Semilla
             ("Club de lectura", "Recreación", "X 12:00-13:00", "Biblioteca (ficticia)", null));
         db.SaveChanges();
 
-        // Línea propia de la universidad ficticia: solo aparece en su espacio (QR).
-        db.Servicios.Add(new Servicio
-        {
-            Nombre = "[Demo] Bienestar – Universidad del Meta",
-            Entidad = universidad.Nombre,
-            Descripcion = "Línea ficticia de bienestar institucional, registrada por su administrador.",
-            Categoria = CategoriaServicio.BienestarInstitucional,
-            Telefono = "6080000004",
-            WhatsApp = "570000000004",
-            Horario = "L-V 07:00-19:00",
-            Necesidades = "Orientacion,Informacion,Actividades",
-            Publicos = "ParaMi,UnAmigo,Docente",
-            FuenteNombre = $"Registro institucional – {universidad.Nombre}",
-            FechaVerificacion = hoy.AddDays(-3),
-            VerificadoPor = $"Bienestar · {universidad.Nombre}",
-            EsDemo = true,
-            InstitucionId = universidad.Id,
-        });
+        // Líneas propias de cada institución ficticia: solo aparecen en su propio espacio (nunca en la vista por defecto).
+        db.Servicios.AddRange(
+            new Servicio
+            {
+                Nombre = "[Demo] Orientación Escolar – Colegio Los Llanos",
+                Entidad = colegio.Nombre,
+                Descripcion = "Línea ficticia de orientación escolar, registrada por su coordinador de bienestar.",
+                Categoria = CategoriaServicio.BienestarInstitucional,
+                Telefono = "6080000005",
+                WhatsApp = "573000000005",
+                Horario = "L-V 07:00-15:00",
+                Necesidades = "Orientacion,Actividades",
+                Publicos = "ParaMi,UnAmigo,Docente",
+                FuenteNombre = $"Registro institucional – {colegio.Nombre}",
+                FechaVerificacion = hoy.AddDays(-2),
+                VerificadoPor = $"Bienestar · {colegio.Nombre}",
+                EsDemo = true,
+                InstitucionId = colegio.Id,
+            },
+            new Servicio
+            {
+                Nombre = "[Demo] Bienestar – Universidad del Meta",
+                Entidad = universidad.Nombre,
+                Descripcion = "Línea ficticia de bienestar institucional, registrada por su administrador.",
+                Categoria = CategoriaServicio.BienestarInstitucional,
+                Telefono = "6080000004",
+                WhatsApp = "570000000004",
+                Horario = "L-V 07:00-19:00",
+                Necesidades = "Orientacion,Informacion,Actividades",
+                Publicos = "ParaMi,UnAmigo,Docente",
+                FuenteNombre = $"Registro institucional – {universidad.Nombre}",
+                FechaVerificacion = hoy.AddDays(-3),
+                VerificadoPor = $"Bienestar · {universidad.Nombre}",
+                EsDemo = true,
+                InstitucionId = universidad.Id,
+            });
         db.SaveChanges();
     }
 }

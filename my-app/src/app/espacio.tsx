@@ -1,6 +1,6 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { Ajo } from '@/components/ajo';
@@ -8,12 +8,10 @@ import { entrada, salida } from '@/components/animacion';
 import { ReporteModal, SugerenciaModal } from '@/components/modales';
 import { MODULOS, ORDEN_MODULOS, VistaModulo } from '@/components/modulos';
 import { ServicioCard } from '@/components/servicio-card';
-import { Aviso, Boton, BotonIcono, Cargando, Encabezado, Enlace, Etiqueta, Icono, Pantalla, Seccion, estilosBase } from '@/components/ui';
+import { Boton, BotonIcono, Cargando, Enlace, Estado, Etiqueta, Icono, Pantalla, Seccion } from '@/components/ui';
 import { C, E, F, hundido, N, neo, R, T } from '@/constants/theme';
 import { useEspacio } from '@/context/espacio';
 import type { ModuloInstitucional, Servicio } from '@/lib/api';
-
-const DEMOS = ['COL-DEMO-01', 'UNI-DEMO-01'];
 
 function partesFecha(iso: string) {
   const d = new Date(iso);
@@ -24,7 +22,10 @@ function partesFecha(iso: string) {
   };
 }
 
-/** Espacio de bienestar de una institución: lo abre su QR, sin login. */
+/**
+ * Espacio de bienestar de una institución: solo existe cuando la app se descargó/abrió
+ * mediante el QR propio de esa institución. Si es un usuario por defecto, redirige al inicio.
+ */
 export default function EspacioScreen() {
   const router = useRouter();
   const espacio = useEspacio();
@@ -33,13 +34,14 @@ export default function EspacioScreen() {
   const [reportar, setReportar] = useState<Servicio | null>(null);
 
   if (!espacio.datos) {
-    return espacio.cargando ? (
-      <Pantalla ancho={640}>
-        <Cargando texto="Abriendo el espacio de tu institución…" />
-      </Pantalla>
-    ) : (
-      <EntrarConCodigo />
-    );
+    if (espacio.cargando || espacio.codigo) {
+      return (
+        <Pantalla ancho={640}>
+          <Cargando texto="Abriendo el espacio de tu institución…" />
+        </Pantalla>
+      );
+    }
+    return <Redirect href="/" />;
   }
 
   const d = espacio.datos;
@@ -50,7 +52,7 @@ export default function EspacioScreen() {
       <View style={styles.hero}>
         <View style={styles.heroCabecera}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.kicker}>Espacio de bienestar</Text>
+            <Text style={styles.kicker}>Mi institución · {d.codigo}</Text>
             <Text style={T.titulo} accessibilityRole="header">
               {d.nombre}
             </Text>
@@ -133,8 +135,20 @@ export default function EspacioScreen() {
         )}
       </Seccion>
 
-      {d.actividades.length > 0 && (
-        <Seccion titulo="Próximas actividades">
+      <Seccion
+        titulo="Próximas actividades"
+        accion={
+          <Estado
+            icono={espacio.enLinea ? 'cloud-done-outline' : 'cloud-offline-outline'}
+            texto={espacio.enLinea ? 'Se actualizan solas con internet' : 'Sin conexión · se actualizarán al conectarte'}
+            color={espacio.enLinea ? C.exito : C.textoSecundario}
+          />
+        }>
+        {d.actividades.length === 0 ? (
+          <Text style={T.secundario}>
+            Tu institución aún no tiene actividades programadas. Cuando publique nuevas actividades, aparecerán aquí automáticamente al conectarte a internet, sin descargar la app de nuevo.
+          </Text>
+        ) : (
           <View style={styles.lista}>
             {d.actividades.map((a, i) => {
               const f = partesFecha(a.fecha);
@@ -155,62 +169,16 @@ export default function EspacioScreen() {
               );
             })}
           </View>
-        </Seccion>
-      )}
+        )}
+      </Seccion>
 
       <View style={styles.pie}>
         <Boton texto="Sugerir una mejora" icono="bulb-outline" variante="secundario" onPress={() => setSugerir(true)} />
-        <Enlace texto="Salir de este espacio" icono="log-out-outline" onPress={espacio.salir} />
+        {!espacio.esFijo && <Enlace texto="Salir de este espacio" icono="log-out-outline" onPress={espacio.salir} />}
       </View>
 
       <SugerenciaModal visible={sugerir} onCerrar={() => setSugerir(false)} institucionCodigo={d.codigo} origen="estudiante" />
       <ReporteModal servicio={reportar} onCerrar={() => setReportar(null)} onEnviado={espacio.recargar} />
-    </Pantalla>
-  );
-}
-
-function EntrarConCodigo() {
-  const espacio = useEspacio();
-  const [codigo, setCodigo] = useState('');
-  const [error, setError] = useState<string | null>(null);
-
-  async function entrar(c: string) {
-    setError(null);
-    if (!(await espacio.entrar(c.trim().toUpperCase()))) setError('No encontramos ese código. Revisa el cartel de tu institución.');
-  }
-
-  return (
-    <Pantalla ancho={640}>
-      <Encabezado titulo="Mi institución" subtitulo="Escanea el QR de tu colegio o universidad, o escribe su código." />
-      <Ajo momento="colegio" mensaje="Cada institución puede activar herramientas y líneas propias para sus estudiantes. No necesitas registrarte." />
-      <View style={{ gap: E.s }}>
-        <Text style={T.notaFuerte}>Código de la institución</Text>
-        <View style={styles.filaCodigo}>
-          <TextInput
-            value={codigo}
-            onChangeText={setCodigo}
-            onSubmitEditing={() => entrar(codigo)}
-            autoCapitalize="characters"
-            placeholder="Ej.: COL-DEMO-01"
-            placeholderTextColor={C.textoTenue}
-            style={[estilosBase.input, { flex: 1 }]}
-            accessibilityLabel="Código de la institución"
-          />
-          <Boton texto="Entrar" onPress={() => entrar(codigo)} deshabilitado={!codigo.trim()} cargando={espacio.cargando} />
-        </View>
-        <Text style={T.nota}>
-          De prueba:{' '}
-          {DEMOS.map((d, i) => (
-            <Text key={d}>
-              {i > 0 && ' · '}
-              <Text style={styles.enlaceTexto} onPress={() => entrar(d)} accessibilityRole="link">
-                {d}
-              </Text>
-            </Text>
-          ))}
-        </Text>
-      </View>
-      {error && <Aviso tono="error" texto={error} />}
     </Pantalla>
   );
 }
@@ -249,6 +217,4 @@ const styles = StyleSheet.create({
   fechaDia: { fontSize: 20, fontFamily: F.titulo, color: C.indigo, lineHeight: 24 },
   fechaMes: { fontSize: 12, fontFamily: F.textoFuerte, color: C.violeta, textTransform: 'uppercase' },
   pie: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: E.m },
-  filaCodigo: { flexDirection: 'row', gap: E.s },
-  enlaceTexto: { color: C.violeta, fontFamily: F.textoFuerte },
 });

@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -81,16 +81,15 @@ export default function PlanScreen() {
   }, [filtrado]);
 
   if (!espacio.datos) {
+    if (!espacio.cargando && !espacio.codigo) {
+      return <Redirect href="/" />;
+    }
     return (
       <Pantalla ancho={640}>
         {espacio.cargando ? (
           <Cargando texto="Abriendo el espacio de tu institución…" />
         ) : (
-          <>
-            <Encabezado titulo="Plan de bienestar" subtitulo="Cada institución publica aquí su oferta de bienestar." />
-            <Ajo momento="colegio" mensaje="Primero abre el espacio de tu institución escaneando su QR o escribiendo su código." />
-            <Boton texto="Ir a Mi institución" icono="school-outline" onPress={() => router.push('/espacio')} style={{ alignSelf: 'flex-start' }} />
-          </>
+          <Aviso tono="error" texto="No se encontró una institución con ese código." />
         )}
       </Pantalla>
     );

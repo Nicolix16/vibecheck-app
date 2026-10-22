@@ -106,11 +106,12 @@ public static class InstitucionEndpoints
         static int Id(HttpContext http) => (int)http.Items[ClaveSesion]!;
 
         // Todo lo que el administrador ve de su institución (incluye actividades pasadas).
-        inst.MapGet("/panel", async (HttpContext http, AppDb db, TimeProvider reloj) =>
+        inst.MapGet("/panel", async (HttpContext http, AppDb db, TimeProvider reloj, IConfiguration config) =>
         {
             var instId = Id(http);
             var codigo = await db.Instituciones.Where(i => i.Id == instId).Select(i => i.Codigo).FirstAsync();
-            return Results.Ok(await PublicEndpoints.Espacio(db, reloj, codigo, soloFuturas: false));
+            var baseApiUrl = ApkInstitucional.ResolverUrlBaseApi(http.Request, config);
+            return Results.Ok(await PublicEndpoints.Espacio(db, reloj, codigo, soloFuturas: false, baseApiUrl));
         });
 
         inst.MapPut("/modulos", async (CambioModulos req, HttpContext http, AppDb db, IHubContext<VerificadorHub> hub) =>

@@ -2,14 +2,47 @@ import { Platform } from 'react-native';
 
 import { almacen } from '@/lib/almacen';
 
+export type ConfigInstitucionApk = {
+  codigo: string;
+  nombre?: string;
+  apiUrl?: string;
+  datos?: Institucion;
+  plan?: Oferta[];
+  serviciosGenerales?: Servicio[];
+};
+
 /**
- * URL del backend .NET. En web local basta con localhost; para probar desde un
- * celular en la misma red, define EXPO_PUBLIC_API_URL=http://<IP-de-tu-PC>:5080
+ * Si la app corre desde el APK descargado con el QR de una institución,
+ * trae preconfigurado el código de esa institución, la URL del servidor y su copia inicial.
  */
-export const API_URL = (
-  process.env.EXPO_PUBLIC_API_URL ||
-  (Platform.OS === 'android' ? 'http://10.0.2.2:5080' : 'http://localhost:5080')
-).replace(/\/$/, '');
+export function leerConfigApk(): ConfigInstitucionApk | null {
+  if (typeof window !== 'undefined') {
+    const w = (window as unknown as { __VIBECHECK_INST__?: ConfigInstitucionApk }).__VIBECHECK_INST__;
+    if (w?.codigo) return w;
+  }
+  const envCod = process.env.EXPO_PUBLIC_INSTITUCION?.trim().toUpperCase();
+  if (envCod) return { codigo: envCod };
+  return null;
+}
+
+function resolverApiUrl(): string {
+  const desdeApk = leerConfigApk()?.apiUrl;
+  if (desdeApk) return desdeApk;
+  if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL;
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host && host !== 'localhost' && host !== '127.0.0.1' && host !== 'app.vibecheck.local') {
+      return `${window.location.protocol}//${host}:5080`;
+    }
+  }
+  return Platform.OS === 'android' ? 'http://10.0.2.2:5080' : 'http://localhost:5080';
+}
+
+/**
+ * URL del backend .NET. En el APK institucional usa la IP/servidor embebido al descargar;
+ * en web en red local usa automáticamente el mismo host en el puerto 5080.
+ */
+export const API_URL = resolverApiUrl().replace(/\/$/, '');
 
 export type ParaQuien = 'ParaMi' | 'UnAmigo' | 'Docente';
 export type Necesidad = 'HablarAhora' | 'Orientacion' | 'Informacion' | 'Actividades';
@@ -116,6 +149,7 @@ export type Institucion = {
   modulos: ModuloInstitucional[];
   servicios: Servicio[];
   actividadesPlan: number;
+  apkUrl?: string;
 };
 
 /** Actividad permanente del plan de bienestar de una institución. */
@@ -240,8 +274,9 @@ async function subir<T>(ruta: string, token: string, archivo: ArchivoElegido): P
 }
 
 const cacheDirectorio = () => `vc.directorio.v2.${espacioActivo ?? 'general'}`;
+const cachePlan = (codigo: string) => `vc.plan.v1.${codigo.toUpperCase()}`;
 
-/** Directorio con respaldo sin conexión: si la API no responde, usa la última copia guardada. */
+/** Directorio con respaldo sin conexión: si la API no responde, usa la última copia guardada o la del APK. */
 export async function obtenerServicios(): Promise<{ servicios: Servicio[]; guardadoEn: string | null }> {
   try {
     const servicios = await pedir<Servicio[]>(conEspacio('/api/servicios'));
@@ -252,6 +287,11 @@ export async function obtenerServicios(): Promise<{ servicios: Servicio[]; guard
     if (copia) {
       const datos = JSON.parse(copia) as { servicios: Servicio[]; guardadoEn: string };
       return datos;
+    }
+    const cfg = leerConfigApk();
+    if (cfg?.serviciosGenerales) {
+      const propios = cfg.datos?.servicios ?? [];
+      return { servicios: [...cfg.serviciosGenerales, ...propios], guardadoEn: new Date().toISOString() };
     }
     throw e;
   }
@@ -278,12 +318,25 @@ export const api = {
       keepalive: true,
     }).catch(() => undefined), // las métricas nunca deben bloquear a la persona
   institucion: (codigo: string) => pedir<Institucion>(`/api/instituciones/${encodeURIComponent(codigo)}`),
-  plan: (codigo: string) => pedir<Oferta[]>(`/api/instituciones/${encodeURIComponent(codigo)}/plan`),
+  plan: async (codigo: string): Promise<Oferta[]> => {
+    try {
+      const ofertas = await pedir<Oferta[]>(`/api/instituciones/${encodeURIComponent(codigo)}/plan`);
+      almacen.guardar(cachePlan(codigo), JSON.stringify(ofertas));
+      return ofertas;
+    } catch (e) {
+      const copia = almacen.leer(cachePlan(codigo));
+      if (copia) return JSON.parse(copia) as Oferta[];
+      const cfg = leerConfigApk();
+      if (cfg?.codigo?.toUpperCase() === codigo.toUpperCase() && cfg.plan) return cfg.plan;
+      throw e;
+    }
+  },
   plantillaUrl: () => `${API_URL}/api/plan/plantilla`,
   sugerir: (texto: string, institucionCodigo: string | null, origen: 'estudiante' | 'institucion') =>
     pedir<void>('/api/sugerencias', { method: 'POST', body: JSON.stringify({ texto, institucionCodigo, origen }) }),
-  qrUrl: (codigo: string, appUrl: string) =>
-    `${API_URL}/api/instituciones/${encodeURIComponent(codigo)}/qr?appUrl=${encodeURIComponent(appUrl)}`,
+  apkUrl: (codigo: string) => `${API_URL}/api/instituciones/${encodeURIComponent(codigo)}/apk`,
+  qrUrl: (codigo: string, appUrl?: string) =>
+    `${API_URL}/api/instituciones/${encodeURIComponent(codigo)}/qr${appUrl ? `?appUrl=${encodeURIComponent(appUrl)}` : ''}`,
 
   admin: {
     reportes: (clave: string) => pedir<Reporte[]>('/api/admin/reportes?estado=Pendiente', { claveAdmin: clave }),
