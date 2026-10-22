@@ -72,6 +72,5 @@ public enum TipoEvento
     RutaCompletada,
     GuiaVista,
     QrEscaneado,
-    SalidaRapida,
     AsistenteConsulta,
 }

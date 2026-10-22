@@ -4,13 +4,14 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Ajo } from '@/components/ajo';
+import { Fuente } from '@/components/fuente';
 import { Boton, Encabezado, Estado, FilaLista, Lista, Pantalla } from '@/components/ui';
 import { C, E, F, neo, R, T } from '@/constants/theme';
 import { GUIAS, guiaPorId, textoParaVoz, type Guia } from '@/data/guias';
 import { LINEAS_RESPALDO } from '@/data/lineas-respaldo';
 import { detenerVoz, leerEnVoz } from '@/lib/accesibilidad';
 import { api } from '@/lib/api';
-import { escribirWhatsApp, formatearFecha } from '@/lib/contacto';
+import { escribirWhatsApp } from '@/lib/contacto';
 
 export default function Guias() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -122,9 +123,7 @@ function DetalleGuia({ guia, onVolver }: { guia: Guia; onVolver: () => void }) {
       )}
       {guia.frases && <Text style={T.nota}>El botón de WhatsApp abre un mensaje a Yo Te Escucho Villavicencio con la frase escrita.</Text>}
 
-      <Text style={[T.nota, { color: C.textoTenue }]}>
-        Fuente: {guia.fuente} · Revisión: {formatearFecha(guia.fechaRevision)}
-      </Text>
+      <Fuente nombre={guia.fuente} fecha={guia.fechaRevision} corta="Equipo VibeCheck" prefijoFecha="Revisión" />
     </Pantalla>
   );
 }

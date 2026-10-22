@@ -7,7 +7,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AyudaYaModal } from '@/components/modales';
 import { Icono, useEsAncho } from '@/components/ui';
 import { C, E, F, hundido, N, neo, R } from '@/constants/theme';
-import { salidaRapida } from '@/lib/accesibilidad';
 
 type Ruta = '/' | '/ruta' | '/asistente' | '/directorio' | '/guias';
 type IconoNav = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -30,8 +29,6 @@ export default function AppShell() {
   const escritorio = useEsAncho(860); // desde 860 px cabe el panel lateral
   const [ayuda, setAyuda] = useState(false);
   const [colapsado, setColapsado] = useState(false); // solo presentación del panel lateral
-
-  if (pathname === '/neutral') return <Slot />;
 
   const activo = (href: Ruta) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
 
@@ -78,15 +75,6 @@ export default function AppShell() {
 
           <View style={{ flex: 1 }} />
 
-          <Pressable
-            onPress={() => salidaRapida(router)}
-            style={[styles.salir, colapsado && { justifyContent: 'center', paddingHorizontal: 0, marginRight: E.s }]}
-            accessibilityRole="button"
-            accessibilityLabel="Salir rápido: cerrar la app y abrir una página neutral">
-            <Icono nombre="exit-outline" tam={colapsado ? 22 : 18} color={C.texto} />
-            {!colapsado && <Text style={styles.salirTexto}>Salir rápido</Text>}
-          </Pressable>
-
           <BotonPedirAyuda onPress={() => setAyuda(true)} compacto={colapsado} />
         </View>
 
@@ -113,13 +101,6 @@ export default function AppShell() {
             accessibilityLabel="Pedir ayuda ahora: ver líneas de atención 24 horas">
             <Icono nombre="call" tam={16} color={C.textoInverso} />
             <Text style={styles.ayudaMovilTexto}>Ayuda</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => salidaRapida(router)}
-            style={({ pressed }) => [styles.salirMovil, pressed && hundido]}
-            accessibilityRole="button"
-            accessibilityLabel="Salir rápido: cerrar la app y abrir una página neutral">
-            <Icono nombre="exit-outline" tam={20} color={C.texto} />
           </Pressable>
         </View>
       </View>
@@ -215,8 +196,6 @@ const styles = StyleSheet.create({
   navItemActivo: { ...neo(C.rosa, N.sombraM, R.m) },
   navPresionado: { backgroundColor: 'rgba(255,255,255,0.25)' },
   navTexto: { fontSize: 16, fontFamily: F.textoFuerte, color: C.tinta },
-  salir: { flexDirection: 'row', alignItems: 'center', gap: E.xs + 2, minHeight: 40, paddingHorizontal: E.s },
-  salirTexto: { fontSize: 14, fontFamily: F.textoFuerte, color: C.texto },
   pedirAyuda: {
     ...neo(C.coral, N.sombraM, R.m),
     minHeight: 44,
@@ -254,14 +233,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: E.m,
   },
   ayudaMovilTexto: { fontSize: 14, fontFamily: F.textoFuerte, color: C.textoInverso },
-  salirMovil: {
-    ...neo(C.superficie, N.sombraS, R.pill),
-    borderWidth: N.bordeS,
-    width: 34,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   tabBar: {
     minHeight: 54,
     backgroundColor: C.superficie,

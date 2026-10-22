@@ -1,9 +1,10 @@
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Fuente } from '@/components/fuente';
 import { Boton, Estado, Etiqueta, Icono, type NombreIcono } from '@/components/ui';
 import { C, E, F, N, neo, R, T } from '@/constants/theme';
 import type { Categoria, EstadoVigencia, Servicio } from '@/lib/api';
-import { escribirWhatsApp, formatearFecha, formatearTelefono, llamar } from '@/lib/contacto';
+import { escribirWhatsApp, formatearTelefono, llamar } from '@/lib/contacto';
 
 export const VIGENCIA: Record<EstadoVigencia, { texto: string; icono: NombreIcono; color: string }> = {
   Vigente: { texto: 'Verificado', icono: 'checkmark-circle', color: C.exito },
@@ -133,16 +134,15 @@ export function ServicioCard({
       )}
 
       <View style={styles.pie}>
-        <Text style={[T.nota, { color: C.textoSecundario, flex: 1, minWidth: 200 }]}>
-          Fuente: {s.fuenteNombre}
-          {s.fechaVerificacion ? ` · ${formatearFecha(s.fechaVerificacion)}` : ''}
-          {s.fuenteUrl ? ' · ' : ''}
-          {s.fuenteUrl && (
-            <Text style={styles.enlaceFuente} onPress={() => Linking.openURL(s.fuenteUrl!)} accessibilityRole="link">
-              ver fuente
-            </Text>
-          )}
-        </Text>
+        <View style={{ flex: 1, minWidth: 160 }}>
+          <Fuente
+            nombre={s.fuenteNombre}
+            fecha={s.fechaVerificacion}
+            url={s.fuenteUrl}
+            esDemo={s.esDemo}
+            verificadoPor={s.verificadoPor}
+          />
+        </View>
         {onReportar && (
           <Pressable
             onPress={() => onReportar(s)}
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   accion: { flexGrow: 1, minWidth: 140 },
   pie: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: E.m,
     flexWrap: 'wrap',
     borderTopWidth: 2,
@@ -195,6 +195,5 @@ const styles = StyleSheet.create({
     paddingTop: E.m,
     marginTop: 'auto',
   },
-  enlaceFuente: { color: C.violeta, fontFamily: F.textoMedio },
   reportar: { flexDirection: 'row', alignItems: 'center', gap: E.xs, minHeight: 32 },
 });

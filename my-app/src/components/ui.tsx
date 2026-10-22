@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Children, Fragment, useState, type ComponentProps, type ReactNode } from 'react';
+import { Children, Fragment, isValidElement, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -30,6 +30,13 @@ export function useEsAncho(min: number = BP.tablet) {
   return useWindowDimensions().width >= min;
 }
 
+/** Saca los hijos de los Fragments para que cada bloque reciba su propio espaciado y animación. */
+function aplanar(children: ReactNode): ReactNode[] {
+  return Children.toArray(children).flatMap((c) =>
+    isValidElement(c) && c.type === Fragment ? aplanar((c as ReactElement<{ children?: ReactNode }>).props.children) : [c]
+  );
+}
+
 /** Contenedor de pantalla: ancho de lectura, márgenes responsivos y nota de límites al final. */
 export function Pantalla({ children, ancho = 760, pie = true }: { children: ReactNode; ancho?: number; pie?: boolean }) {
   const amplio = useEsAncho();
@@ -37,7 +44,7 @@ export function Pantalla({ children, ancho = 760, pie = true }: { children: Reac
     <ScrollView style={styles.scroll} contentContainerStyle={[styles.scrollContenido, amplio && styles.scrollAmplio]}>
       <View style={[styles.columna, amplio && { gap: E.xl + 4 }, { maxWidth: ancho }]}>
         {/* Cada bloque de la pantalla entra escalonado, de arriba hacia abajo. */}
-        {Children.toArray(children)
+        {aplanar(children)
           .filter(Boolean)
           .map((c, i) => (
             <Animated.View key={i} entering={entrada('abajo', i)}>

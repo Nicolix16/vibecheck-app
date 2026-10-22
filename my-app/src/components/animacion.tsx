@@ -24,13 +24,13 @@ import Animated, {
  * los elementos aparecen sin desplazarse y los bucles no se ejecutan.
  */
 
-const PASO_ESCALONADO = 60; // ms entre elementos de una misma lista
+const PASO_ESCALONADO = 50; // ms entre elementos de una misma lista
 const MAX_ESCALONES = 8; // evita esperas largas en listas extensas
 
 export type Direccion = 'abajo' | 'arriba' | 'derecha' | 'izquierda' | 'zoom' | 'suave';
 
 /** Animación de entrada lista para usar en `entering`. */
-export function entrada(direccion: Direccion = 'abajo', indice = 0, duracion = 380) {
+export function entrada(direccion: Direccion = 'abajo', indice = 0, duracion = 320) {
   const retraso = Math.min(indice, MAX_ESCALONES) * PASO_ESCALONADO;
   const base = {
     abajo: FadeInDown,

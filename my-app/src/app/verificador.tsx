@@ -125,7 +125,7 @@ export default function Verificador() {
           <Desplegable titulo="Más métricas anónimas">
             <Text style={T.nota}>
               Toques en Llamar: {metricas.llamadas} · WhatsApp: {metricas.whatsApps} · Guías abiertas: {metricas.guiasVistas} ·
-              QR escaneados: {metricas.qrEscaneados} · Salidas rápidas: {metricas.salidasRapidas}. Solo conteos agregados: no se
+              QR escaneados: {metricas.qrEscaneados}. Solo conteos agregados: no se
               registra quién usa la app.
             </Text>
           </Desplegable>

@@ -54,6 +54,7 @@ export function Ajo({
   tam = 'm',
   datosAlTocar = false,
   fondoGlobo = C.superficie,
+  vertical = false,
   children,
 }: {
   momento: MomentoAjo;
@@ -62,6 +63,8 @@ export function Ajo({
   /** Al tocar a Ajo rota datos sobre cómo funciona la app. */
   datosAlTocar?: boolean;
   fondoGlobo?: string;
+  /** Ajo arriba y el globo debajo (para columnas laterales). */
+  vertical?: boolean;
   children?: ReactNode;
 }) {
   const [dato, setDato] = useState<number | null>(null);
@@ -81,7 +84,7 @@ export function Ajo({
   const texto = dato === null ? mensaje : DATOS_AJO[dato];
 
   return (
-    <View style={styles.fila}>
+    <View style={vertical ? styles.columna : styles.fila}>
       <Pressable
         onPress={tocar}
         accessibilityRole={datosAlTocar ? 'button' : 'image'}
@@ -95,7 +98,7 @@ export function Ajo({
           </Animated.View>
         </Reanimated.View>
       </Pressable>
-      <Reanimated.View entering={entrada('izquierda', 1, 320)} style={[styles.globo, { backgroundColor: fondoGlobo }]} accessibilityLiveRegion="polite">
+      <Reanimated.View entering={entrada('izquierda', 1, 320)} style={[styles.globo, vertical && styles.globoVertical, { backgroundColor: fondoGlobo }]} accessibilityLiveRegion="polite">
         <Reanimated.Text key={texto} entering={entrada('suave', 0, 260)} style={[styles.texto, tam === 's' && styles.textoS]}>
           {texto}
         </Reanimated.Text>
@@ -108,6 +111,7 @@ export function Ajo({
 
 const styles = StyleSheet.create({
   fila: { flexDirection: 'row', alignItems: 'center', gap: E.m },
+  columna: { alignItems: 'center', gap: E.m },
   globo: {
     ...neo(C.superficie, N.sombraS, R.l),
     borderWidth: N.bordeS,
@@ -116,6 +120,7 @@ const styles = StyleSheet.create({
     paddingVertical: E.m,
     gap: E.xs,
   },
+  globoVertical: { flex: 0, alignSelf: 'stretch' },
   texto: { fontSize: 16, lineHeight: 22, fontFamily: F.textoFuerte, color: C.tinta },
   textoS: { fontSize: 14, lineHeight: 19 },
   pista: { fontSize: 12, lineHeight: 16, fontFamily: F.textoMedio, color: C.textoTenue },

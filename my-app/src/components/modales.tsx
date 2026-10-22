@@ -4,11 +4,12 @@ import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-nati
 import Animated, { FadeInUp, ReduceMotion } from 'react-native-reanimated';
 
 import { Ajo } from '@/components/ajo';
+import { Fuente } from '@/components/fuente';
 import { Aviso, Boton, BotonIcono, Chip, estilosBase, FilaLista, Lista } from '@/components/ui';
 import { C, E, R, T } from '@/constants/theme';
 import { LINEAS_RESPALDO } from '@/data/lineas-respaldo';
 import { api, type Servicio, type TipoReporte } from '@/lib/api';
-import { escribirWhatsApp, formatearFecha, formatearTelefono, llamar } from '@/lib/contacto';
+import { escribirWhatsApp, formatearTelefono, llamar } from '@/lib/contacto';
 
 function Hoja({
   visible,
@@ -83,9 +84,7 @@ export function AyudaYaModal({ visible, onCerrar }: { visible: boolean; onCerrar
         ))}
       </Lista>
       {fuente && (
-        <Text style={[T.nota, { color: C.textoTenue }]}>
-          Fuente: {fuente.fuenteNombre} · Verificado: {formatearFecha(fuente.fechaVerificacion)}
-        </Text>
+        <Fuente nombre={fuente.fuenteNombre} fecha={fuente.fechaVerificacion} verificadoPor={fuente.verificadoPor} />
       )}
     </Hoja>
   );

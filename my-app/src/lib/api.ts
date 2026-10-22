@@ -23,7 +23,6 @@ export type TipoEvento =
   | 'RutaCompletada'
   | 'GuiaVista'
   | 'QrEscaneado'
-  | 'SalidaRapida'
   | 'AsistenteConsulta';
 
 export type Servicio = {
@@ -121,7 +120,6 @@ export type Metricas = {
   whatsApps: number;
   guiasVistas: number;
   qrEscaneados: number;
-  salidasRapidas: number;
   consultasAsistente: number;
   reportesPendientes: number;
   serviciosPorVigencia: Record<EstadoVigencia, number>;
